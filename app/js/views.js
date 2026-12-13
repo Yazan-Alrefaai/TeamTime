@@ -13,15 +13,27 @@ import {
 
 const offTag = (off) => h('span', { class: `tag tag-${off.kind}` }, icon(off.kind), dayOffName(off));
 
-/** Title with arrows to step through weeks or months, and a way back to the current one. */
-function stepper(title, step, isCurrent, labels) {
+/** Title with arrows to step through weeks or months, a way back to the current one, and the page's own actions. */
+function stepper(title, step, isCurrent, labels, ...actions) {
   return h(
     'header',
     { class: 'stepper' },
     h('button', { type: 'button', class: 'arrow', id: 'step-back', 'aria-label': labels.previous, onclick: () => step(-1) }, icon('previous')),
     h('h2', { id: 'view-title', 'aria-live': 'polite' }, title),
     h('button', { type: 'button', class: 'arrow', id: 'step-on', 'aria-label': labels.next, onclick: () => step(1) }, icon('next')),
-    !isCurrent && button(labels.current, () => step(0), { id: 'step-now' }),
+    h('div', { class: 'stepper-actions' }, !isCurrent && button(labels.current, () => step(0), { id: 'step-now' }), actions),
+  );
+}
+
+/** A figure with its label, and what it's out of, a bar or a note when there is one. */
+function stat(label, value, { of, bar, note, cls = '' } = {}) {
+  return h(
+    'div',
+    { class: `stat ${cls}` },
+    h('p', { class: 'stat-label' }, label),
+    h('p', { class: 'stat-value' }, h('b', {}, value), of && h('span', {}, t('of', { h: of }))),
+    bar && meter(...bar),
+    note && h('p', { class: 'stat-note' }, note),
   );
 }
 
@@ -46,7 +58,7 @@ function dayRow(app, d, today) {
       'span',
       { class: 'row-body' },
       h('span', { class: 'row-times' }, times.map((text) => h('span', {}, text)), status),
-      started && d.target > 0 && meter(d.worked, d.target),
+      d.target > 0 && meter(d.worked, d.target),
     ),
     h(
       'span',
@@ -71,13 +83,17 @@ export function weekView(app) {
     stepper(dateRange(from, to, yearOf(today)), (by) => app.go({ weekDay: by ? addDays(from, by * 7) : null }), isCurrent, {
       previous: t('previousWeek'), next: t('nextWeek'), current: t('goThisWeek'),
     }),
-    h('ol', { class: 'rows' }, days.map((d) => dayRow(app, d, today))),
     h(
       'div',
-      { class: 'total' },
-      h('span', {}, t('total')),
-      h('span', { class: 'total-standing' }, from <= today && standing(total, to < today)),
-      h('span', { class: 'row-hours' }, h('b', {}, duration(total.worked)), h('span', {}, t('of', { h: duration(total.target) }))),
+      { class: 'card' },
+      h('ol', { class: 'rows' }, days.map((d) => dayRow(app, d, today))),
+      h(
+        'div',
+        { class: 'total' },
+        h('span', {}, t('total')),
+        h('span', { class: 'total-standing' }, from <= today && standing(total, to < today)),
+        h('span', { class: 'row-hours' }, h('b', {}, duration(total.worked)), h('span', {}, t('of', { h: duration(total.target) }))),
+      ),
     ),
     total.saved > 0 && h('p', { class: 'note' }, t('savedWeek', { h: duration(total.saved) })),
     h('p', { class: 'note' }, t('chooseDay')),
@@ -140,20 +156,25 @@ export function monthView(app) {
     { 'aria-labelledby': 'view-title' },
     stepper(monthName(month.from), (by) => app.go({ monthDay: by ? addDays(by < 0 ? month.from : month.to, by) : null }), month.from <= today && today <= month.to, {
       previous: t('previousMonth'), next: t('nextMonth'), current: t('goThisMonth'),
-    }),
+    }, button(t('exportMonth'), () => app.exportMonth(month, days), { id: 'export', iconName: 'download' })),
     h(
       'div',
-      { class: 'figures' },
-      h('p', {}, h('span', {}, t('workedLabel')), h('b', {}, duration(total.worked))),
-      h('p', {}, h('span', {}, t('plannedLabel')), h('b', {}, duration(total.target))),
-      state.freeMinutes > 0 && h('p', {}, h('span', {}, t('freeLeftLabel')), h('b', {}, duration(total.free - total.freeUsed))),
-      month.from <= today && h('p', { class: 'figures-standing' }, standing(total, month.to < today)),
-      button(t('exportMonth'), () => app.exportMonth(month, days), { id: 'export' }),
+      { class: 'stats' },
+      stat(t('workedLabel'), duration(total.worked), {
+        bar: [total.worked, total.target],
+        note: month.from <= today && standing(total, month.to < today),
+      }),
+      stat(t('plannedLabel'), duration(total.target)),
+      state.freeMinutes > 0 && stat(t('freeLeftLabel'), duration(total.free - total.freeUsed), { of: duration(total.free) }),
     ),
-    h('p', { class: 'note' }, t('monthCaption')),
-    // Each day's own label says which weekday it is, so this row is only for the eye.
-    h('div', { class: 'calendar-row calendar-head', 'aria-hidden': 'true' }, weeks[0].map((d) => h('span', {}, weekdayShort(d.day))), h('span', { class: 'week-head' }, t('week'))),
-    h('ol', { class: 'calendar' }, weeks.map((week) => monthWeek(app, week, today, month))),
+    h(
+      'div',
+      { class: 'card calendar-card' },
+      h('p', { class: 'note' }, t('monthCaption')),
+      // Each day's own label says which weekday it is, so this row is only for the eye.
+      h('div', { class: 'calendar-row calendar-head', 'aria-hidden': 'true' }, weeks[0].map((d) => h('span', {}, weekdayShort(d.day))), h('span', { class: 'week-head' }, t('week'))),
+      h('ol', { class: 'calendar' }, weeks.map((week) => monthWeek(app, week, today, month))),
+    ),
     total.saved > 0 && h('p', { class: 'note' }, t('savedMonth', { h: duration(total.saved) })),
     off.length > 0 && [
       h('h3', {}, t('daysOffThisMonth')),
@@ -188,12 +209,12 @@ function dayOffRow(app, d, thisYear) {
 function vacationSummary(state, team, year) {
   const used = vacationDaysUsed(state, team, year);
   const left = state.vacationDays - used;
-  return h(
-    'div',
-    { class: 'allowance' },
-    h('p', {}, h('b', {}, t('vacationSummary', { year, used, total: state.vacationDays })), ' · ', t(left < 0 ? 'vacationOver' : 'vacationLeft', { days: countDays(Math.abs(left)) })),
-    meter(used, state.vacationDays),
-  );
+  return stat(t('vacationYear', { year }), String(used), {
+    of: countDays(state.vacationDays),
+    bar: [used, state.vacationDays],
+    note: t(left < 0 ? 'vacationOver' : 'vacationLeft', { days: countDays(Math.abs(left)) }),
+    cls: 'allowance',
+  });
 }
 
 export function daysOffView(app) {

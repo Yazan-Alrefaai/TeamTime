@@ -3,7 +3,7 @@
 import { addDays, dayOf, weekRange, weekday } from './dates.js';
 import { city, onTallChange, scenery } from './city.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
-import { button, choice, field, h } from './ui.js';
+import { brand, button, choice, field, h } from './ui.js';
 import { languages, listOf, t } from './words.js';
 
 /**
@@ -35,7 +35,7 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, begin, res
     h(
       'section',
       { class: 'clock clock-setup', 'data-on': 'false' },
-      h('div', { class: 'sky' }, scenery(), h('div', { class: 'now' }, h('h1', { class: 'state' }, t('setupTitle')), h('p', { class: 'hint' }, t('setupPicture'))), skyline),
+      h('div', { class: 'sky' }, scenery(), h('div', { class: 'now' }, brand(), h('h1', { class: 'state' }, t('setupTitle')), h('p', { class: 'hint' }, t('setupPicture'))), skyline),
     ),
     h('main', { class: 'view' }, h(
       'form',

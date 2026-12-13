@@ -3,7 +3,7 @@
 import { dayOf, monthRange, weekRange } from './dates.js';
 import { city, onTallChange, scenery } from './city.js';
 import { daysIn, sumUp, withFreeTime } from './hours.js';
-import { h, icon, meter } from './ui.js';
+import { brand, h, icon, meter } from './ui.js';
 import { dayOffName, duration, fullDay, standing, t, timeOfDay, weekdayName } from './words.js';
 
 const SKY = { true: '#45d2c4', false: '#1b2478' };
@@ -60,6 +60,7 @@ export function createClock(app) {
       h(
         'div',
         { class: 'now' },
+        brand(),
         hello,
         date,
         state,

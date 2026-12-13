@@ -36,6 +36,7 @@ const LINES = {
   trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13',
   pencil: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
 };
 const SHAPES = {
   holiday: star(12, 12, 10),
@@ -51,6 +52,14 @@ export function icon(name, cls = '') {
 }
 
 export const iconPath = (name) => SHAPES[name];
+
+/** The app's icon and name, at the top of the clock panel. The panel's own label already says TeamTime. */
+export const brand = () => h(
+  'p',
+  { class: 'brand', 'aria-hidden': 'true' },
+  h('img', { src: 'icons/icon.svg', alt: '', width: 28, height: 28 }),
+  h('span', {}, 'TeamTime'),
+);
 
 export const button = (label, onclick, { cls = '', iconName, ...props } = {}) => h(
   'button',
@@ -82,7 +91,7 @@ export function field(label, control, note) {
 export function choice(name, legend, options, selected, onchange) {
   return h(
     'fieldset',
-    { class: 'choice' },
+    { class: 'choice', 'data-count': options.length },
     h('legend', {}, legend),
     h('div', { class: 'choice-options' }, options.map(([value, label, iconName]) => h(
       'label',
