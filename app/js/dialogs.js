@@ -15,6 +15,8 @@ export function openDay(app, day) {
   const isFuture = day > dayOf(now);
   const active = state.active?.day === day ? state.active : null;
   let activeStart = active && toClock(active.in);
+  // Filled in only when the person forgot to stop: the clock then stops at that time.
+  let activeEnd = '';
   let rows = (state.days[day] ?? []).map((e) => ({ start: toClock(e.in), end: toClock(e.out) }));
   if (!rows.length && !active && !isFuture) rows = [{ start: '', end: '' }];
 
@@ -62,14 +64,25 @@ export function openDay(app, day) {
   function draw() {
     list.replaceChildren(...rows.map(drawRow));
     if (active) {
-      list.append(h(
-        'div',
-        { class: 'entry' },
-        timeInput(activeStart, t('startTime'), (v) => { activeStart = v; activeError.textContent = ''; }),
-        h('span', { 'aria-hidden': 'true' }, '–'),
-        h('span', { class: 'entry-now' }, t('stillRunning')),
-        activeError,
-      ));
+      const length = h('span', { class: 'entry-now' });
+      const measure = () => {
+        const e = toEntry(fromClock(activeStart), fromClock(activeEnd));
+        length.textContent = e.in != null && e.out != null && e.out !== e.in ? duration(e.out - e.in) : t('stillRunning');
+        activeError.textContent = '';
+      };
+      measure();
+      list.append(
+        h(
+          'div',
+          { class: 'entry' },
+          timeInput(activeStart, t('startTime'), (v) => { activeStart = v; measure(); }),
+          h('span', { 'aria-hidden': 'true' }, '–'),
+          timeInput(activeEnd, t('endTime'), (v) => { activeEnd = v; measure(); }, { id: 'active-end' }),
+          length,
+          activeError,
+        ),
+        h('p', { class: 'note' }, t('stopEarlier')),
+      );
     }
   }
   draw();
@@ -78,21 +91,27 @@ export function openDay(app, day) {
     rows = rows.filter((r) => r.start || r.end);
     const entries = toEntries();
     const activeIn = active && fromClock(activeStart);
-    const problems = entryProblems(state, day, entries, now, activeIn ?? active?.in);
+    // An end time on the running clock stops it then, and that time is checked like any other entry.
+    const stopped = active && activeEnd ? toEntry(activeIn, fromClock(activeEnd)) : null;
+    const checked = stopped ? [...entries, stopped] : entries;
+    const problems = entryProblems(stopped ? { ...state, active: null } : state, day, checked, now, activeIn ?? active?.in);
+    const rowProblems = stopped ? problems.slice(0, -1) : problems;
     let activeProblem = null;
     if (active && activeIn == null) activeProblem = 'missing';
     else if (active && msAt(day, activeIn) > now) activeProblem = 'future';
-    if (activeProblem || problems.some(Boolean)) {
+    else if (stopped) activeProblem = problems.at(-1);
+    if (activeProblem || rowProblems.some(Boolean)) {
       draw();
-      problems.forEach((p, i) => { if (p) rows[i].error.textContent = t(p); });
+      rowProblems.forEach((p, i) => { if (p) rows[i].error.textContent = t(p); });
       if (activeProblem) activeError.textContent = t(activeProblem);
-      rows[problems.findIndex(Boolean)]?.input.focus();
+      rows[rowProblems.findIndex(Boolean)]?.input.focus();
       return false;
     }
     return app.update((s) => {
-      if (entries.length) s.days[day] = entries.sort((a, b) => a.in - b.in);
+      if (checked.length) s.days[day] = checked.sort((a, b) => a.in - b.in);
       else delete s.days[day];
-      if (s.active && active && activeIn !== active.in) Object.assign(s.active, { in: activeIn, since: msAt(day, activeIn) });
+      if (stopped) s.active = null;
+      else if (s.active && active && activeIn !== active.in) Object.assign(s.active, { in: activeIn, since: msAt(day, activeIn) });
       if (kind === usualKind) delete s.marks[day];
       else s.marks[day] = kind;
     });
@@ -125,7 +144,8 @@ export function openDayOff(app, entry) {
   const today = dayOf(Date.now());
   const shared = entry && entry.source !== 'own';
   const saved = entry && !shared ? app.state.daysOff.find((d) => d.id === entry.id) : null;
-  let kind = entry?.kind ?? 'holiday';
+  // Most days people add themselves are vacation. Office closures are holidays.
+  let kind = entry?.kind ?? 'vacation';
   const first = h('input', { type: 'date', id: 'off-from', value: saved?.from ?? entry?.from ?? today, required: true });
   const last = h('input', { type: 'date', id: 'off-to', value: saved?.to ?? entry?.to ?? today, required: true });
   const name = h('input', { type: 'text', id: 'off-name', value: saved?.name ?? '', maxlength: 80, placeholder: t('namePlaceholder') });
@@ -158,7 +178,8 @@ export function openDayOff(app, entry) {
     title: shared ? dayOffName(entry) : t(entry ? 'editDaysOff' : 'addDaysOff'),
     subtitle: shared ? dateRange(entry.from, entry.to, yearOf(today)) : null,
     body: [
-      !shared && choice('off-kind', t('typeLabel'), ['holiday', 'vacation', 'sick'].map((k) => [k, t(k), k]), kind, (value) => { kind = value; }),
+      !shared && choice('off-kind', t('typeLabel'), ['vacation', 'holiday', 'sick'].map((k) => [k, t(k), k]), kind, (value) => { kind = value; }),
+      !shared && app.state.vacationDays > 0 && h('p', { class: 'note' }, t('kindNote')),
       !shared && field(t('nameLabel'), name),
       h('div', { class: 'pair' }, field(t('firstDay'), first), field(t('lastDay'), last)),
       error,

@@ -3,6 +3,7 @@
 import { isDay, weekRange } from './dates.js';
 import { FESTIVALS } from './daysoff.js';
 import { DAY_MINUTES } from './hours.js';
+import { MAX_FREE_HOURS, MAX_VACATION_DAYS } from './team.js';
 
 // github.io sites of one account share storage, so the key carries the app's name.
 const KEY = 'teamtime:data';
@@ -24,6 +25,8 @@ export function newState(team, today) {
     marks: {},
     daysOff: [],
     festivals: { ...team.festivals },
+    vacationDays: team.vacationDays ?? 0,
+    freeMinutes: team.freeMinutes ?? 0,
     changes: {},
     lastBackup: null,
   };
@@ -52,6 +55,12 @@ export function cleanState(raw) {
   check(raw.lastBackup === null || Number.isFinite(raw.lastBackup), 'backup date');
   check(Array.isArray(raw.plans) && raw.plans.length > 0, 'plan');
   check(Array.isArray(raw.daysOff), 'days off');
+
+  // Added after the first release: data saved before then has neither, and counts as 0, meaning not used.
+  const vacationDays = raw.vacationDays ?? 0;
+  const freeMinutes = raw.freeMinutes ?? 0;
+  check(isInt(vacationDays, 0, MAX_VACATION_DAYS), 'vacation days');
+  check(isInt(freeMinutes, 0, MAX_FREE_HOURS * 60), 'free hours');
 
   const { active } = raw;
   check(active === null || (isObject(active) && isDay(active.day) && isInt(active.in, 0, DAY_MINUTES - 1)
@@ -93,6 +102,8 @@ export function cleanState(raw) {
       check(isInt(days, 1, 30), 'festivals');
       return days;
     })).filter(([id]) => FESTIVALS.some((f) => f.id === id))),
+    vacationDays,
+    freeMinutes,
     changes: entriesOf(raw.changes, 'holiday changes', (_, change) => {
       check(change === null || isSpan(change), 'holiday changes');
       return change && { from: change.from, to: change.to };

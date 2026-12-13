@@ -2,11 +2,11 @@
 
 import { addDays, dayOf, makeDay, monthRange, weekRange, yearOf } from './dates.js';
 import { listDaysOff } from './daysoff.js';
-import { festivalEditor, planEditor, weekStartField } from './editors.js';
-import { changePlan, daysIn, sumUp } from './hours.js';
+import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
+import { changePlan, daysIn, sumUp, vacationDaysUsed, withFreeTime } from './hours.js';
 import { button, choice, field, h, icon, meter } from './ui.js';
 import {
-  dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages, monthName,
+  countDays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages, monthName,
   standing, t, timeOfDay, weekdayName, weekdayShort,
 } from './words.js';
 
@@ -131,7 +131,7 @@ export function monthView(app) {
   const { to } = weekRange(month.to, state.weekStart);
   const grid = daysIn(state, team, from, to, now);
   const days = grid.filter((d) => d.day >= month.from && d.day <= month.to);
-  const total = sumUp(days, today);
+  const total = withFreeTime(sumUp(days, today), state.freeMinutes);
   const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7));
   const off = listDaysOff(state, team, month.from, month.to);
   return h(
@@ -145,6 +145,7 @@ export function monthView(app) {
       { class: 'figures' },
       h('p', {}, h('span', {}, t('workedLabel')), h('b', {}, duration(total.worked))),
       h('p', {}, h('span', {}, t('plannedLabel')), h('b', {}, duration(total.target))),
+      state.freeMinutes > 0 && h('p', {}, h('span', {}, t('freeLeftLabel')), h('b', {}, duration(total.free - total.freeUsed))),
       month.from <= today && h('p', { class: 'figures-standing' }, standing(total, month.to < today)),
       button(t('exportMonth'), () => app.exportMonth(month, days), { id: 'export' }),
     ),
@@ -182,6 +183,18 @@ function dayOffRow(app, d, thisYear) {
   ));
 }
 
+/** How many of the year's vacation days are used, counting ones already planned. */
+function vacationSummary(state, team, year) {
+  const used = vacationDaysUsed(state, team, year);
+  const left = state.vacationDays - used;
+  return h(
+    'div',
+    { class: 'allowance' },
+    h('p', {}, h('b', {}, t('vacationSummary', { year, used, total: state.vacationDays })), ' · ', t(left < 0 ? 'vacationOver' : 'vacationLeft', { days: countDays(Math.abs(left)) })),
+    meter(used, state.vacationDays),
+  );
+}
+
 export function daysOffView(app) {
   const { state, team, now } = app;
   const today = dayOf(now);
@@ -192,6 +205,7 @@ export function daysOffView(app) {
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
+    state.vacationDays > 0 && vacationSummary(state, team, thisYear),
     h('header', { class: 'view-head' }, h('h2', { id: 'view-title' }, t('comingUp')), button(t('addDaysOff'), () => app.openDayOff(null), { cls: 'btn-main', iconName: 'plus', id: 'add-off' })),
     coming.length ? h('ul', { class: 'offs' }, coming.map((d) => dayOffRow(app, d, thisYear))) : h('p', { class: 'note' }, t('nothingComing')),
     h('h3', {}, t('officeHolidays')),
@@ -238,6 +252,13 @@ export function settingsView(app) {
         max: today,
         onchange: (e) => e.target.value && e.target.value <= today && app.update((s) => { s.startDate = e.target.value; }),
       }), t('countNote')),
+    ),
+    h(
+      'div',
+      { class: 'group' },
+      h('h3', {}, t('timeOff')),
+      vacationField(state.vacationDays, (days) => app.update((s) => { s.vacationDays = days; })),
+      freeTimeField(state.freeMinutes, (minutes) => app.update((s) => { s.freeMinutes = minutes; })),
     ),
     h(
       'div',

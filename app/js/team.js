@@ -1,4 +1,4 @@
-// team.json: the starting week for new people, and holidays shared with everyone.
+// team.json: the starting rules for new people, and holidays shared with everyone.
 
 import { daysBetween, isDay, makeDay } from './dates.js';
 import { FESTIVALS } from './daysoff.js';
@@ -12,7 +12,13 @@ export const DEFAULT_TEAM = {
   minutes: [480, 480, 480, 480, 480, 0, 0],
   festivals: {},
   holidays: [],
+  vacationDays: 0,
+  freeMinutes: 0,
 };
+
+/** The most vacation days a year and free hours a month that can be set. */
+export const MAX_VACATION_DAYS = 60;
+export const MAX_FREE_HOURS = 40;
 
 const isMonthDay = (v) => typeof v === 'string' && /^\d{2}-\d{2}$/.test(v) && isDay(`2024-${v}`);
 const isCount = (v) => Number.isInteger(v) && v >= 1 && v <= MAX_DAYS;
@@ -39,6 +45,19 @@ export function readTeam(raw) {
     else if (typeof hours !== 'number' || !(hours >= 0 && hours <= 24) || !Number.isInteger(minutes / 15)) {
       problems.push(`hoursPerDay.${name} must be a number from 0 to 24 in steps of 0.25.`);
     } else team.minutes[index] = minutes;
+  }
+
+  if (raw.vacationDaysPerYear !== undefined) {
+    const days = raw.vacationDaysPerYear;
+    if (Number.isInteger(days) && days >= 0 && days <= MAX_VACATION_DAYS) team.vacationDays = days;
+    else problems.push(`vacationDaysPerYear must be a whole number from 0 to ${MAX_VACATION_DAYS}.`);
+  }
+
+  if (raw.freeHoursPerMonth !== undefined) {
+    const hours = raw.freeHoursPerMonth;
+    const minutes = hours * 60;
+    if (typeof hours === 'number' && hours >= 0 && hours <= MAX_FREE_HOURS && Number.isInteger(minutes / 15)) team.freeMinutes = minutes;
+    else problems.push(`freeHoursPerMonth must be a number from 0 to ${MAX_FREE_HOURS} in steps of 0.25.`);
   }
 
   for (const [id, days] of Object.entries(raw.festivals ?? {})) {

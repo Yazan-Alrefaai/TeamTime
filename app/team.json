@@ -9,6 +9,8 @@
     "friday": 0,
     "saturday": 5
   },
+  "vacationDaysPerYear": 10,
+  "freeHoursPerMonth": 4,
   "festivals": {
     "new-year": 1,
     "eid-al-fitr": 3,

@@ -34,6 +34,7 @@ const LINES = {
   next: 'M9 5l7 7-7 7',
   plus: 'M12 5v14M5 12h14',
   trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13',
+  pencil: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
 };
 const SHAPES = {
   holiday: star(12, 12, 10),

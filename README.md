@@ -1,6 +1,6 @@
 # TeamTime
 
-Press **Start work** when you arrive and **Stop work** when you leave. TeamTime adds up your hours for the week and the month. It knows how many hours you plan for each day, your vacations and the holidays your office takes.
+Press **Start work** when you arrive and **Stop work** when you leave. TeamTime adds up your hours for the week and the month. It knows how many hours you plan for each day, the holidays your office takes, and your vacation days and free hours.
 
 Each person installs their own copy. Your hours stay on your computer and are never sent to anyone.
 
@@ -27,6 +27,7 @@ The TeamTime link is **https://yazan-alrefaai.github.io/TeamTime/**.
 3. Keep TeamTime where you can find it:
    - **Windows:** while TeamTime is open, right-click its icon in the taskbar and choose **Pin to taskbar**.
    - **Mac:** while TeamTime is open, right-click its icon in the Dock and choose **Options > Keep in Dock**.
+4. Optional: for an icon on the Windows desktop, find TeamTime in the Start menu's list of all apps and drag it onto the desktop. Edge also offers **Create desktop shortcut** right after you install.
 
 ### Mac: Safari
 
@@ -57,9 +58,11 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 
 - **Start work / Stop work** is the big button. You can close TeamTime while you work: the clock keeps counting.
 - **Week** shows each day's hours next to its plan. **Month** shows the whole month, with a total for each week.
-- **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick).
-- **Forgot to stop?** When the clock has run for 12 hours, or 3 hours past the day's plan if that's later, TeamTime asks what time you left. It can suggest the time TeamTime was last open.
-- **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your own vacations there too. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
+- **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick). For today, click **Edit today's hours** under the big button.
+- **Forgot to start?** Press **Start work**, click **Edit today's hours** and change the start time to when you arrived. If you've already left, use **Add hours** there instead.
+- **Forgot to stop?** Click **Edit today's hours** and type the time you left in the empty box after the start time. The clock stops at that time. TeamTime also asks what time you left when the clock has run for 12 hours, or 3 hours past the day's plan if that's later, and can suggest the time TeamTime was last open.
+- **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too: the page shows how many vacation days you've used this year and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
+- **Your rules:** your planned hours, vacation days a year and free hours a month are in **Settings**.
 - **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals.
 - **Language:** English or Arabic, in Settings.
 
@@ -74,6 +77,8 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 - Each weekday has planned hours, for example 10 hours on Sunday and 5 on Saturday. A day off removes that day's planned hours, so a week with a holiday needs fewer hours.
 - **Ahead of plan** and **behind plan** compare your hours with the plan for the days that are over. Today only counts once you've worked more than today's plan, so you're never "behind" just because the day isn't over yet.
 - If you change your planned hours, the change starts at the beginning of this week. Earlier weeks keep the old plan.
+- **Vacation days:** a vacation uses one of your vacation days only on a day with planned hours. Holidays, sick days and days you don't work cost nothing. Vacation planned for later in the year counts as soon as you add it, so you always see what's left. Each calendar year starts again from the full number. If your company lets you carry days over, raise the number in **Settings** for that year.
+- **Free hours:** each month you can be short by your free hours, for example by leaving early, and still be on plan. They only cover being behind, so being ahead doesn't use them, and they don't carry over to the next month. They count for the whole month, so a week can show you behind while the month is on plan.
 
 ## Your hours stay on your computer
 
@@ -81,6 +86,19 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 - Nothing syncs between computers or browsers. Use TeamTime on one computer, in one browser.
 - **Save a backup** (**Settings > Save backup**) every few weeks. Always save one before you change computers or browsers, or clear your browser's data, because clearing it deletes TeamTime's hours too. TeamTime reminds you when your last backup is more than 30 days old.
 - **To move to another computer:** save a backup on the old one, install TeamTime on the new one, then choose **Restore backup**. It's on the first screen and in Settings.
+
+## Using TeamTime at another company
+
+TeamTime works for any company. Everything that differs between companies is set by each person, on the first screen and later in **Settings**:
+
+- the hours planned for each weekday, and the day the week starts
+- vacation days a year, or **Don't count**
+- free hours a month, or **None**
+- the festivals your office takes, and for how many days
+
+Add your country's or company's own holidays, such as a national day, in **Days off**: choose **Holiday** and tick **Repeats every year**. You only do this once.
+
+A team lead at another company can also publish their own copy, so their team starts with the right choices. Download this repository (**Code > Download ZIP**) and unzip it. Then follow [Publish TeamTime on GitHub](#publish-teamtime-on-github-once) and change `app/team.json`.
 
 ## For the team lead
 
@@ -107,6 +125,8 @@ Every change to the `main` branch is tested, then published the same way. Copies
     "sunday": 10, "monday": 7, "tuesday": 6, "wednesday": 6,
     "thursday": 6, "friday": 0, "saturday": 5
   },
+  "vacationDaysPerYear": 10,
+  "freeHoursPerMonth": 4,
   "festivals": {
     "new-year": 1, "eid-al-fitr": 3, "mothers-day": 1, "easter-western": 1,
     "easter-orthodox": 1, "labour-day": 1, "eid-al-adha": 4,
@@ -120,10 +140,12 @@ Every change to the `main` branch is tested, then published the same way. Copies
 |---|---|
 | `weekStartsOn` | The first day of the week: `"sunday"`, `"monday"`, and so on. |
 | `hoursPerDay` | The planned hours for each weekday, from 0 to 24, in steps of 0.25 (15 minutes). |
+| `vacationDaysPerYear` | Vacation days each person gets a year, from 0 to 60. 0 means they aren't counted. |
+| `freeHoursPerMonth` | Hours each person can be short in a month and still be on plan, from 0 to 40, in steps of 0.25. 0 means none. |
 | `festivals` | The festivals your office takes off, and how many days each. Remove a line to work through that festival. |
 | `holidays` | Other days off for everyone, such as national days or days the office is closed. |
 
-`weekStartsOn`, `hoursPerDay` and `festivals` only set the starting choices when someone sets up TeamTime. After that, each person changes their own in Settings, and your later changes don't affect them. `holidays` apply to everyone, and each person can still move or skip one in **Days off**.
+`weekStartsOn`, `hoursPerDay`, `vacationDaysPerYear`, `freeHoursPerMonth` and `festivals` only set the starting choices when someone sets up TeamTime. After that, each person changes their own in Settings, and your later changes don't affect them. `holidays` apply to everyone who uses your link, and each person can still move or skip one in **Days off**. If people from other companies use your link, leave `holidays` empty and let each person add their own.
 
 Festival names for `festivals`: `new-year`, `eid-al-fitr`, `nowruz`, `mothers-day`, `easter-western`, `easter-orthodox`, `labour-day`, `eid-al-adha`, `islamic-new-year`, `prophets-birthday`, `christmas`.
 
@@ -167,5 +189,13 @@ TeamTime is plain HTML, CSS and JavaScript, with no packages to install. You nee
 3. ثبّت أيقونته في شريط المهام على ويندوز، أو في الـDock على ماك.
 
 **على ماك مع Safari:** تحتاج macOS Sonoma أو أحدث. اختر File > Add to Dock، ثم افتح TeamTime من الـDock وأكمل الإعداد هناك. لا تستخدمه في تبويب Safari عادي: إذا استخدمت Safari سبعة أيام دون أن تفتح TeamTime، فقد يحذف Safari كل ما حفظه.
+
+**أيقونة على سطح المكتب في ويندوز:** ابحث عن TeamTime في قائمة «ابدأ» ضمن كل التطبيقات، واسحبه إلى سطح المكتب.
+
+**نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العداد عنده.
+
+**الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، وتعرض صفحة «العطل» ما استخدمته وما تبقى لك. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي.
+
+**لأي شركة:** يضبط كل شخص ساعاته وإجازاته والأعياد التي يعطلها مكتبه بنفسه. وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام».
 
 **بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة».

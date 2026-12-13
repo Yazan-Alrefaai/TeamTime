@@ -2,8 +2,8 @@
 
 import { dayOf, monthRange, weekRange } from './dates.js';
 import { city, onTallChange, scenery } from './city.js';
-import { daysIn, sumUp } from './hours.js';
-import { h, meter } from './ui.js';
+import { daysIn, sumUp, withFreeTime } from './hours.js';
+import { h, icon, meter } from './ui.js';
 import { dayOffName, duration, fullDay, standing, t, timeOfDay, weekdayName } from './words.js';
 
 const SKY = { true: '#45d2c4', false: '#1b2478' };
@@ -72,6 +72,8 @@ export function createClock(app) {
       'div',
       { class: 'ground' },
       h('button', { type: 'button', class: 'switch', id: 'switch', onclick: () => app.toggleClock() }, h('span', { class: 'knob' }), label),
+      // For hours the clock missed: a forgotten start, a forgotten stop, or a time to correct.
+      h('button', { type: 'button', class: 'fix-day', id: 'fix-day', onclick: () => app.openDay(app.state.active?.day ?? dayOf(app.now)) }, icon('pencil'), t('editToday')),
       sums,
     ),
   );
@@ -106,7 +108,7 @@ export function createClock(app) {
     label.textContent = t(on ? 'stop' : 'start');
     sums.replaceChildren(
       totalBlock(t('thisWeek'), sumUp(week, today)),
-      totalBlock(t('thisMonth'), sumUp(period(monthRange(today)), today)),
+      totalBlock(t('thisMonth'), withFreeTime(sumUp(period(monthRange(today)), today), s.freeMinutes)),
     );
     tick();
   }

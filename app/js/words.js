@@ -70,9 +70,15 @@ export function describeDay(d) {
   return d.worked ? t('dayExtra', { day, h: duration(d.worked) }) : t('dayFree', { day });
 }
 
-/** How a total compares with the plan. A finished period is over or under, a current one ahead or behind. */
-export function standing({ balance }, finished) {
+/**
+ * How a total compares with the plan. A finished period is over or under, a current one ahead or behind.
+ * A month's free hours have already covered what they can of a shortfall.
+ */
+export function standing({ balance, free = 0, freeUsed = 0 }, finished) {
+  if (!balance && freeUsed) return t(finished ? 'freeExact' : 'freeOnPlan', { used: duration(freeUsed), free: duration(free) });
   if (!balance) return t(finished ? 'exact' : 'onPlan');
   const key = finished ? ['over', 'under'] : ['ahead', 'behind'];
-  return t(key[balance > 0 ? 0 : 1], { h: duration(Math.abs(balance)) });
+  const text = t(key[balance > 0 ? 0 : 1], { h: duration(Math.abs(balance)) });
+  // Still behind with every free hour used.
+  return balance < 0 && free ? t('afterFree', { text, free: duration(free) }) : text;
 }

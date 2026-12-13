@@ -1,6 +1,6 @@
 // Hours worked, hours planned, and how they compare. Everything is in whole minutes.
 
-import { addDays, dayOf, daysBetween, eachDay, minuteOf, weekday } from './dates.js';
+import { addDays, dayOf, daysBetween, eachDay, makeDay, minuteOf, weekday } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
 
 export const DAY_MINUTES = 1440;
@@ -54,6 +54,27 @@ export function sumUp(days, today) {
     total.balance += d.day < today ? difference : Math.max(0, difference);
   }
   return total;
+}
+
+/**
+ * Vacation days used in a calendar year: days that end up as the person's vacation and would have been
+ * workdays. A vacation over a festival, a sick day or a day with no planned hours costs nothing.
+ */
+export function vacationDaysUsed(state, team, year) {
+  let used = 0;
+  for (const [day, off] of daysOffByDay(state, team, makeDay(year, 1, 1), makeDay(year, 12, 31))) {
+    if (off.kind === 'vacation' && planOn(state.plans, day) > 0) used += 1;
+  }
+  return used;
+}
+
+/**
+ * A month's totals with its free hours: time the person may be short without falling behind.
+ * They cover a shortfall up to their size, being ahead leaves them unused, and nothing carries over.
+ */
+export function withFreeTime(total, free = 0) {
+  const freeUsed = Math.min(free, Math.max(0, -total.balance));
+  return { ...total, balance: total.balance + freeUsed, free, freeUsed };
 }
 
 /** A moment as minutes after midnight on another day, so it can pass 1440. */

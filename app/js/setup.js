@@ -1,8 +1,8 @@
-// The first screen: the person's week, their holidays and their name, with the skyline as a live preview.
+// The first screen: the person's week, time off, holidays and name, with the skyline as a live preview.
 
 import { addDays, dayOf, weekRange, weekday } from './dates.js';
 import { city, onTallChange, scenery } from './city.js';
-import { festivalEditor, planEditor, weekStartField } from './editors.js';
+import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import { button, choice, field, h } from './ui.js';
 import { languages, t } from './words.js';
 
@@ -61,6 +61,14 @@ export function setupScreen(draft, { damaged, installSteps, begin, restore, redr
           draft.plans[0].from = weekRange(today, weekStart).from;
           redraw();
         }),
+      ),
+      h(
+        'div',
+        { class: 'group' },
+        h('h2', {}, t('timeOff')),
+        h('p', { class: 'note' }, t('setupTimeOff')),
+        vacationField(draft.vacationDays, (days) => { draft.vacationDays = days; }),
+        freeTimeField(draft.freeMinutes, (minutes) => { draft.freeMinutes = minutes; }),
       ),
       h(
         'div',
