@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { daysIn, sumUp, vacationDaysUsed, withFreeTime } from '../app/js/hours.js';
-import { cleanState, fromBackup, newState, toBackup } from '../app/js/store.js';
+import { cleanState, fillNewRules, fromBackup, newState, toBackup } from '../app/js/store.js';
 import { readTeam } from '../app/js/team.js';
 import { duration, standing } from '../app/js/words.js';
 
@@ -91,13 +91,24 @@ test('new people start with the team’s vacation days and free hours', () => {
   assert.throws(() => cleanState({ ...state, freeMinutes: 1.5 }), /free hours/);
 });
 
-test('data and backups saved before vacation days and free hours still load', () => {
+test('data and backups saved before vacation days and free hours get the team’s values', () => {
   const old = newState(TEAM, '2026-01-01');
   delete old.vacationDays;
   delete old.freeMinutes;
-  assert.deepEqual([cleanState(old).vacationDays, cleanState(old).freeMinutes], [0, 0]);
+  const loaded = cleanState(old);
+  assert.equal('vacationDays' in loaded || 'freeMinutes' in loaded, false);
+  fillNewRules(loaded, TEAM);
+  assert.deepEqual([loaded.vacationDays, loaded.freeMinutes], [10, 4 * H]);
+
   const restored = fromBackup(toBackup(old, '2026-12-13T10:00:00.000Z'));
-  assert.deepEqual([restored.vacationDays, restored.freeMinutes], [0, 0]);
+  fillNewRules(restored, TEAM);
+  assert.deepEqual([restored.vacationDays, restored.freeMinutes], [10, 4 * H]);
+});
+
+test('a 0 someone chose is kept when the team’s values are filled in', () => {
+  const chosen = cleanState({ ...newState(TEAM, '2026-01-01'), vacationDays: 0, freeMinutes: 0 });
+  fillNewRules(chosen, TEAM);
+  assert.deepEqual([chosen.vacationDays, chosen.freeMinutes], [0, 0]);
 });
 
 test('team.json: vacation days and free hours, and mistakes in them', () => {

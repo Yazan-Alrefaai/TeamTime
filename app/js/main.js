@@ -5,7 +5,7 @@ import { createClock } from './clock.js';
 import { openDay, openDayOff, openForgotten } from './dialogs.js';
 import { finish, looksForgotten, planOn } from './hours.js';
 import { setupScreen } from './setup.js';
-import { createStore, fromBackup, newState, toBackup } from './store.js';
+import { createStore, fillNewRules, fromBackup, newState, toBackup } from './store.js';
 import { DEFAULT_TEAM, readTeam } from './team.js';
 import { h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
 import { daysOffView, monthView, settingsView, weekView } from './views.js';
@@ -157,6 +157,8 @@ function run(storage) {
         if (ok) {
           render();
           toast(t('restored'));
+          // A backup from before vacation days and free hours gets the team's values.
+          loadTeam();
         }
         return ok;
       };
@@ -331,6 +333,15 @@ function run(storage) {
       for (const problem of problems) console.warn(`team.json: ${problem}`);
       app.team = team;
       storage.setItem(TEAM_KEY, JSON.stringify(raw));
+      // Only from a team.json fetched just now: the copy saved earlier can be older than these settings.
+      const s = store.state;
+      if (s && (s.vacationDays === undefined || s.freeMinutes === undefined)) {
+        try {
+          store.update((next) => fillNewRules(next, team));
+        } catch (error) {
+          console.warn(error);
+        }
+      }
       showChanges();
     } catch (error) {
       console.warn('Using the last known team settings.', error);

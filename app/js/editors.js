@@ -37,14 +37,14 @@ export function planEditor(minutes, weekStart, onchange) {
 }
 
 /** Vacation days a year. 0 means they aren't counted. */
-export const vacationField = (days, onchange) => field(
+export const vacationField = (days = 0, onchange) => field(
   t('vacationPerYear'),
   select('vacation-days', Array.from({ length: MAX_VACATION_DAYS + 1 }, (_, n) => [n, n ? countDays(n) : t('notCounted')]), days, onchange),
   t('vacationNote'),
 );
 
 /** Free hours a month, in half hours up to 16 hours. 0 means none. */
-export function freeTimeField(minutes, onchange) {
+export function freeTimeField(minutes = 0, onchange) {
   const steps = Array.from({ length: 33 }, (_, i) => i * 30);
   const values = steps.includes(minutes) ? steps : [...steps, minutes].sort((a, b) => a - b);
   return field(

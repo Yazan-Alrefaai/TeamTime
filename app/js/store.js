@@ -56,11 +56,10 @@ export function cleanState(raw) {
   check(Array.isArray(raw.plans) && raw.plans.length > 0, 'plan');
   check(Array.isArray(raw.daysOff), 'days off');
 
-  // Added after the first release: data saved before then has neither, and counts as 0, meaning not used.
-  const vacationDays = raw.vacationDays ?? 0;
-  const freeMinutes = raw.freeMinutes ?? 0;
-  check(isInt(vacationDays, 0, MAX_VACATION_DAYS), 'vacation days');
-  check(isInt(freeMinutes, 0, MAX_FREE_HOURS * 60), 'free hours');
+  // Added after the first release. Data saved before then has neither until fillNewRules adds them.
+  const { vacationDays, freeMinutes } = raw;
+  check(vacationDays === undefined || isInt(vacationDays, 0, MAX_VACATION_DAYS), 'vacation days');
+  check(freeMinutes === undefined || isInt(freeMinutes, 0, MAX_FREE_HOURS * 60), 'free hours');
 
   const { active } = raw;
   check(active === null || (isObject(active) && isDay(active.day) && isInt(active.in, 0, DAY_MINUTES - 1)
@@ -102,8 +101,8 @@ export function cleanState(raw) {
       check(isInt(days, 1, 30), 'festivals');
       return days;
     })).filter(([id]) => FESTIVALS.some((f) => f.id === id))),
-    vacationDays,
-    freeMinutes,
+    ...(vacationDays === undefined ? {} : { vacationDays }),
+    ...(freeMinutes === undefined ? {} : { freeMinutes }),
     changes: entriesOf(raw.changes, 'holiday changes', (_, change) => {
       check(change === null || isSpan(change), 'holiday changes');
       return change && { from: change.from, to: change.to };
@@ -115,6 +114,15 @@ export function cleanState(raw) {
 export const toBackup = (state, savedAt) => JSON.stringify({ app: 'TeamTime', savedAt, data: state }, null, 2);
 
 /** The state inside a backup file. Throws if the file isn't one. */
+/**
+ * Vacation days and free hours came after the first release. Data saved before then starts them from the
+ * team's values, like someone setting up now. A 0 is kept, because the person chose it.
+ */
+export function fillNewRules(state, team) {
+  state.vacationDays ??= team.vacationDays;
+  state.freeMinutes ??= team.freeMinutes;
+}
+
 export function fromBackup(text) {
   const file = JSON.parse(text);
   if (file?.app !== 'TeamTime') throw new Error('Not a TeamTime backup');

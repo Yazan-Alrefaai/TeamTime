@@ -71,9 +71,13 @@ export function createClock(app) {
     h(
       'div',
       { class: 'ground' },
-      h('button', { type: 'button', class: 'switch', id: 'switch', onclick: () => app.toggleClock() }, h('span', { class: 'knob' }), label),
-      // For hours the clock missed: a forgotten start, a forgotten stop, or a time to correct.
-      h('button', { type: 'button', class: 'fix-day', id: 'fix-day', onclick: () => app.openDay(app.state.active?.day ?? dayOf(app.now)) }, icon('pencil'), t('editToday')),
+      h(
+        'div',
+        { class: 'controls' },
+        h('button', { type: 'button', class: 'switch', id: 'switch', onclick: () => app.toggleClock() }, h('span', { class: 'knob' }), label),
+        // For hours the clock missed: a forgotten start, a forgotten stop, or a time to correct.
+        h('button', { type: 'button', class: 'fix-day', id: 'fix-day', onclick: () => app.openDay(app.state.active?.day ?? dayOf(app.now)) }, icon('pencil'), t('editToday')),
+      ),
       sums,
     ),
   );
