@@ -41,7 +41,8 @@ export const weekdayShort = (day) => format.weekdayShort.format(utcDate(day));
 export const dayNumber = (day) => format.dayNumber.format(utcDate(day));
 export const fullDay = (day) => format.fullDay.format(utcDate(day));
 export const monthName = (day) => format.month.format(utcDate(day));
-export const timeOfDay = (minute) => format.time.format(Date.UTC(2000, 0, 1, 0, minute));
+/** Its spaces don't break, so "PM" never starts a line on its own. */
+export const timeOfDay = (minute) => format.time.format(Date.UTC(2000, 0, 1, 0, minute)).replace(/[ \u202f]/g, '\u00a0');
 
 /** One day or a span of days, with the year only when it isn't the current one. */
 export function dateRange(from, to, thisYear) {

@@ -232,7 +232,8 @@ button.lot:hover > svg { filter: brightness(1.12); }
 
 input:not([type="checkbox"], [type="radio"]), select { block-size: 42px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-md); background-color: var(--paper); transition: border-color var(--fast), box-shadow var(--fast); }
 input:not([type="checkbox"], [type="radio"]):hover, select:hover { border-color: color-mix(in srgb, var(--edge), var(--ink) 35%); }
-input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+/* The outline is see-through, so High Contrast mode, which drops shadows, still shows focus. */
+input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible { outline: 2px solid transparent; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
 /* Selects look the same everywhere, with their own arrow. */
 select { appearance: none; -webkit-appearance: none; padding-inline: 12px 34px; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 10px center; background-size: 18px; cursor: pointer; }
 [dir="rtl"] select { background-position: left 10px center; }
@@ -255,7 +256,7 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 .choice span { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 38px; padding: 6px 14px; border-radius: var(--r-sm); color: var(--soft); font-size: 14px; font-weight: 600; text-align: center; transition: background-color var(--fast), color var(--fast), box-shadow var(--fast); }
 .choice .icon { inline-size: 16px; block-size: 16px; }
 .choice label:hover span { color: var(--ink); }
-.choice input:checked + span { background: var(--segment); color: var(--ink); box-shadow: var(--shadow-card), 0 0 0 1px var(--line-strong); }
+.choice input:checked + span { outline: 1px solid var(--edge); outline-offset: -1px; background: var(--segment); color: var(--ink); box-shadow: var(--shadow-card); }
 .choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Kinds of day off keep their colour wherever they show. Yellow stays for hours worked. */
@@ -491,9 +492,10 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   .toast { inset-block-end: 24px; inset-inline-start: clamp(400px, 34vw, 500px); }
 }
 
-/* Laptop screens: tighter spacing, so the whole clock stays in view without scrolling. */
+/* Shorter windows get tighter spacing, so the whole clock stays in view without scrolling.
+   Each step starts where the one above stops fitting Arabic, whose text runs longest. */
 
-@media (min-width: 960px) and (max-height: 820px) {
+@media (min-width: 960px) and (max-height: 923px) {
   .sky { padding-block-start: 16px; }
   .brand { margin-block-end: 12px; }
   .state { margin-block-start: 10px; }
@@ -506,8 +508,7 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   .controls + .sums { margin-block-start: 10px; }
   .sum { padding-block: 8px; }
 }
-/* A browser window on a 768px-high laptop, with toolbars and the taskbar. */
-@media (min-width: 960px) and (max-height: 740px) {
+@media (min-width: 960px) and (max-height: 773px) {
   .timer { font-size: clamp(52px, 13cqi, 72px); }
   .brand { margin-block-end: 10px; }
   .state { margin-block-start: 8px; }
@@ -520,7 +521,8 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   .sum { padding-block: 6px; }
   .sum .meter { margin-block: 6px 4px; }
 }
-@media (min-width: 960px) and (max-height: 640px) {
+/* A browser window on a 768px-high laptop, with toolbars and the taskbar. */
+@media (min-width: 960px) and (max-height: 705px) {
   .brand { display: none; }
 }
 
