@@ -3,7 +3,17 @@
    Yellow always means hours worked. The clock panel looks the same in light and dark themes.
 
    One scale for everything: text 12, 13, 14, 16, 18, 22 and 28px (numbers 24 and the timer too),
-   corners 8, 10, 14 and 20px, and one shadow for cards, one for dialogs. */
+   corners 8, 10, 14 and 20px, and one shadow for cards, one for dialogs.
+   Type is IBM Plex Sans Arabic for both languages, in three weights: 400, 600 and 700. */
+
+/* IBM Plex Sans Arabic travels with the app, so Windows and Mac show the same letters and digits. Each weight
+   comes as an Arabic file and a Latin file, and a page loads only the ones its text needs. Licence: fonts/LICENSE.txt. */
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url("../fonts/IBMPlexSansArabic-Regular-arabic.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url("../fonts/IBMPlexSansArabic-Regular-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 600; font-display: swap; src: url("../fonts/IBMPlexSansArabic-SemiBold-arabic.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 600; font-display: swap; src: url("../fonts/IBMPlexSansArabic-SemiBold-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 700; font-display: swap; src: url("../fonts/IBMPlexSansArabic-Bold-arabic.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 700; font-display: swap; src: url("../fonts/IBMPlexSansArabic-Bold-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 :root {
   /* The clock panel */
@@ -50,9 +60,9 @@
   --r-md: 10px;
   --r-lg: 14px;
   --r-xl: 20px;
-  --numbers: Bahnschrift, "DIN Alternate", "Roboto Condensed", sans-serif-condensed, "Segoe UI", system-ui, sans-serif;
-  --text: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Noto Sans Arabic", sans-serif;
-  --display: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Noto Sans Arabic", sans-serif;
+  --numbers: "IBM Plex Sans Arabic", Bahnschrift, "DIN Alternate", "Roboto Condensed", sans-serif-condensed, "Segoe UI", system-ui, sans-serif;
+  --text: "IBM Plex Sans Arabic", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Noto Sans Arabic", sans-serif;
+  --display: "IBM Plex Sans Arabic", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Noto Sans Arabic", sans-serif;
   --fast: .15s ease;
   --bar: 64px;
   color-scheme: light;
@@ -193,7 +203,7 @@ button.lot:hover > svg { filter: brightness(1.12); }
 .sums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block-start: 20px; }
 .controls + .sums { margin-block-start: 16px; }
 .sum { padding: 12px 14px; border: 1px solid var(--glass-line); border-radius: var(--r-lg); background: var(--glass); }
-.sum h2 { font: 500 13px/1.4 var(--text); color: var(--moonlight); }
+.sum h2 { font: 400 13px/1.4 var(--text); color: var(--moonlight); }
 .sum-value { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; margin-block-start: 2px; }
 .sum-value b { font: 700 24px/1.2 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sum-value span { font-size: 14px; white-space: nowrap; color: var(--moonlight); }
@@ -207,7 +217,7 @@ button.lot:hover > svg { filter: brightness(1.12); }
 /* Tabs */
 
 .tabs { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block-end: env(safe-area-inset-bottom); border-block-start: 1px solid var(--line); background: var(--paper); }
-.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; block-size: var(--bar); color: var(--soft); font-size: 12px; font-weight: 500; text-decoration: none; transition: color var(--fast); }
+.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; block-size: var(--bar); color: var(--soft); font-size: 12px; font-weight: 400; text-decoration: none; transition: color var(--fast); }
 .tabs a .icon { box-sizing: content-box; inline-size: 22px; block-size: 22px; padding: 3px 18px; border-radius: 999px; transition: background-color var(--fast); }
 .tabs a[aria-current] { color: var(--accent); font-weight: 600; }
 .tabs a[aria-current] .icon { background: var(--accent-soft); }
@@ -304,7 +314,7 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 /* Figures in tiles: the month's totals and the year's vacation days. */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block-end: 16px; }
 .stat { display: grid; align-content: start; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); box-shadow: var(--shadow-card); }
-.stat-label { font-size: 13px; font-weight: 500; color: var(--soft); }
+.stat-label { font-size: 13px; font-weight: 400; color: var(--soft); }
 .stat-value { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
 .stat-value b { font: 700 28px/1.2 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-value span { font-size: 14px; color: var(--soft); white-space: nowrap; }
@@ -320,7 +330,8 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 .calendar-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .calendar-head { padding-block: 6px 2px; text-align: center; font-size: 12px; font-weight: 600; color: var(--soft); }
 .week-head { display: none; }
-.cell { display: flex; flex-direction: column; block-size: 64px; padding: 5px 3px 6px; border: 1px solid transparent; border-radius: var(--r-sm); background: var(--sunken); text-align: start; cursor: pointer; transition: border-color var(--fast), background-color var(--fast); }
+/* Each day is a container, so its hours can shrink to fit "10:15" in a narrow column. */
+.cell { container-type: inline-size; display: flex; flex-direction: column; block-size: 64px; padding: 5px 3px 6px; border: 1px solid transparent; border-radius: var(--r-sm); background: var(--sunken); text-align: start; cursor: pointer; transition: border-color var(--fast), background-color var(--fast); }
 .cell:hover { border-color: var(--edge); }
 .cell[data-off] { background: var(--accent-soft); }
 .cell[data-today] { border: 2px solid var(--accent); padding: 4px 2px 5px; background: var(--paper); }
@@ -328,7 +339,7 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 .cell-day { display: flex; align-items: center; justify-content: space-between; font-size: 12px; line-height: 1.3; color: var(--soft); font-variant-numeric: tabular-nums; }
 .cell[data-today] .cell-day { color: var(--accent); font-weight: 700; }
 .cell-day .icon { inline-size: 14px; block-size: 14px; }
-.cell-hours { margin-block: auto 4px; font: 600 15px/1.2 var(--numbers); font-size: clamp(11px, 3.6vw, 15px); font-variant-numeric: tabular-nums; }
+.cell-hours { margin-block: auto 4px; font: 600 15px/1.2 var(--numbers); font-size: min(15px, 37cqi); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .cell .meter { block-size: 4px; }
 .week-sum { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; min-block-size: 10px; padding: 2px 4px 10px; font-size: 13px; color: var(--soft); }
 .week-sum b { font: 700 16px/1.2 var(--numbers); font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -375,7 +386,7 @@ details .offs { margin-block-start: 8px; }
 @container (min-width: 440px) { .plan { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (min-width: 720px) { .plan { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; } }
 .plan-day { display: grid; gap: 6px; }
-.plan-day label { font-size: 13px; font-weight: 500; color: var(--soft); }
+.plan-day label { font-size: 13px; font-weight: 400; color: var(--soft); }
 .plan-day select { inline-size: 100%; padding-inline: 10px 28px; background-position: right 8px center; background-size: 16px; font: 600 16px/1 var(--numbers); font-variant-numeric: tabular-nums; }
 [dir="rtl"] .plan-day select { background-position: left 8px center; }
 .plan-total { grid-column: 1 / -1; justify-self: end; font: 700 20px/1.2 var(--numbers); font-variant-numeric: tabular-nums; }
@@ -453,7 +464,7 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   .cell { block-size: 76px; padding: 6px 6px 8px; }
   .cell[data-today] { padding: 5px 5px 7px; }
   .cell-day { font-size: 13px; }
-  .cell-hours { font-size: 17px; }
+  .cell-hours { font-size: min(17px, 37cqi); }
   .week-sum { grid-column: auto; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0; text-align: center; }
   .week-sum b { font-size: 17px; }
   .week-sum-label { display: none; }
