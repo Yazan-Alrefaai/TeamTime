@@ -26,6 +26,7 @@ export function setLanguage(next, device = 'en-GB') {
     month: date({ month: 'long', year: 'numeric' }),
     time: date({ hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: twelveHour ? 'h12' : 'h23' }),
     plural: new Intl.PluralRules(lang),
+    list: new Intl.ListFormat(locale, { type: 'conjunction' }),
   };
 }
 
@@ -34,6 +35,7 @@ const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key
 export const t = (key, values = {}) => fill(STRINGS[lang][key], values);
 export const countDays = (n) => fill(STRINGS[lang].days[format.plural.select(n)] ?? STRINGS[lang].days.other, { n });
 
+export const listOf = (items) => format.list.format(items);
 export const weekdayName = (day) => format.weekday.format(utcDate(day));
 export const weekdayShort = (day) => format.weekdayShort.format(utcDate(day));
 export const dayNumber = (day) => format.dayNumber.format(utcDate(day));

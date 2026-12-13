@@ -4,13 +4,14 @@ import { addDays, dayOf, weekRange, weekday } from './dates.js';
 import { city, onTallChange, scenery } from './city.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import { button, choice, field, h } from './ui.js';
-import { languages, t } from './words.js';
+import { languages, listOf, t } from './words.js';
 
 /**
  * `draft` is a new, unsaved state. `installSteps` is set in Safari, where the installed app can't see
- * what was entered in the browser, so people need to install first.
+ * what was entered in the browser, so people need to install first. `fromLink` is set when the draft
+ * comes from rules someone shared, with the names of the holidays it adds.
  */
-export function setupScreen(draft, { damaged, installSteps, begin, restore, redraw }) {
+export function setupScreen(draft, { damaged, installSteps, fromLink, begin, restore, redraw }) {
   const today = dayOf(Date.now());
   const skyline = h('div', { class: 'skyline' });
 
@@ -47,6 +48,18 @@ export function setupScreen(draft, { damaged, installSteps, begin, restore, redr
       },
       damaged && h('div', { class: 'notice' }, h('p', {}, t('damaged'))),
       installSteps && h('div', { class: 'notice' }, h('p', {}, h('b', {}, t('installFirst')), ' ', t('installFirstSafari', { steps: installSteps }))),
+      fromLink && h(
+        'div',
+        { class: 'notice', id: 'from-link' },
+        h(
+          'p',
+          {},
+          h('b', {}, t('linkTitle')),
+          ' ',
+          t('linkNote'),
+          fromLink.holidays.length > 0 && ` ${t('linkHolidays', { names: listOf(fromLink.holidays) })}`,
+        ),
+      ),
       choice('lang', t('language'), Object.entries(languages), draft.lang, (lang) => { draft.lang = lang; redraw(); }),
       h(
         'div',

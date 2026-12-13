@@ -113,7 +113,6 @@ export function cleanState(raw) {
 
 export const toBackup = (state, savedAt) => JSON.stringify({ app: 'TeamTime', savedAt, data: state }, null, 2);
 
-/** The state inside a backup file. Throws if the file isn't one. */
 /**
  * Vacation days and free hours came after the first release. Data saved before then starts them from the
  * team's values, like someone setting up now. A 0 is kept, because the person chose it.
@@ -123,6 +122,7 @@ export function fillNewRules(state, team) {
   state.freeMinutes ??= team.freeMinutes;
 }
 
+/** The state inside a backup file. Throws if the file isn't one. */
 export function fromBackup(text) {
   const file = JSON.parse(text);
   if (file?.app !== 'TeamTime') throw new Error('Not a TeamTime backup');

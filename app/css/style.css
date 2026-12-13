@@ -299,6 +299,11 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 0; }
 .allowance p { margin: 0; }
 .allowance .meter { block-size: 8px; border-radius: 4px; }
 .allowance .meter span { border-radius: 4px; }
+.share { display: flex; flex-wrap: wrap; gap: 8px; }
+.share input { flex: 1 1 16em; min-inline-size: 0; color: var(--soft); font-size: 14px; }
+.rules { margin: 4px 0 12px; }
+.rules dt { margin-block-start: 10px; color: var(--soft); font-size: 14px; }
+.rules dd { margin: 2px 0 0; font-weight: 600; }
 .entries:empty { display: none; }
 .entry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* Time fields size themselves to the device's 12 or 24-hour format. */

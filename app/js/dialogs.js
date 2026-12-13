@@ -3,8 +3,12 @@
 import { dayOf, fromClock, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
 import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry } from './hours.js';
-import { button, choice, field, h, icon, openDialog } from './ui.js';
-import { dateRange, dayOffName, duration, fullDay, t, timeOfDay, weekdayName } from './words.js';
+import { applyRules, holidayEntries, usesRules } from './rules.js';
+import { sampleDay } from './team.js';
+import { button, choice, field, h, icon, openDialog, toast } from './ui.js';
+import {
+  countDays, dateRange, dayOffName, duration, festivalName, fullDay, listOf, t, timeOfDay, weekdayName,
+} from './words.js';
 
 const timeInput = (value, label, oninput, props = {}) => h('input', { type: 'time', value, 'aria-label': label, oninput: (e) => oninput(e.target.value), ...props });
 
@@ -253,5 +257,42 @@ export function openForgotten(app, { oncancel }) {
       run: () => app.update((s) => { if (s.active) s.active.stillWorkingAt = now; }),
     },
     oncancel,
+  });
+}
+
+/** Ask before using the rules from a link someone shared. */
+export function openRules(app, team) {
+  const today = dayOf(Date.now());
+  if (usesRules(app.state, team, today)) {
+    toast(t('rulesSame'));
+    return;
+  }
+  const workdays = Array.from({ length: 7 }, (_, i) => (team.weekStart + i) % 7).filter((d) => team.minutes[d] > 0);
+  const week = team.minutes.reduce((sum, m) => sum + m, 0);
+  const festivals = Object.entries(team.festivals).map(([id, days]) => (days > 1 ? `${festivalName(id)} (${countDays(days)})` : festivalName(id)));
+  const added = holidayEntries(team, today, app.state.daysOff);
+  const row = (label, value) => [h('dt', {}, label), h('dd', {}, value)];
+  openDialog({
+    title: t('rulesTitle'),
+    body: [
+      h('p', {}, t('rulesIntro')),
+      h(
+        'dl',
+        { class: 'rules' },
+        row(t('setupHours'), `${listOf(workdays.map((d) => `${weekdayName(sampleDay(d))} ${duration(team.minutes[d])}`))} · ${t('aWeek', { h: duration(week) })}`),
+        row(t('weekStarts'), weekdayName(sampleDay(team.weekStart))),
+        row(t('vacationPerYear'), team.vacationDays ? countDays(team.vacationDays) : t('notCounted')),
+        row(t('freePerMonth'), team.freeMinutes ? duration(team.freeMinutes) : t('noFreeHours')),
+        row(t('officeHolidays'), festivals.length ? listOf(festivals) : t('none')),
+        added.length > 0 && row(t('rulesHolidays'), listOf(added.map((d) => d.name))),
+      ),
+      h('p', { class: 'note' }, t('rulesNote')),
+    ],
+    submitLabel: t('useRules'),
+    submit: () => {
+      const ok = app.update((s) => applyRules(s, team, dayOf(Date.now())));
+      if (ok) toast(t('rulesUsed'));
+      return ok;
+    },
   });
 }

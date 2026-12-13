@@ -4,7 +4,8 @@ import { addDays, dayOf, makeDay, monthRange, weekRange, yearOf } from './dates.
 import { listDaysOff } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import { changePlan, daysIn, sumUp, vacationDaysUsed, withFreeTime } from './hours.js';
-import { button, choice, field, h, icon, meter } from './ui.js';
+import { rulesLink, rulesOf } from './rules.js';
+import { button, choice, field, h, icon, meter, toast } from './ui.js';
 import {
   countDays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages, monthName,
   standing, t, timeOfDay, weekdayName, weekdayShort,
@@ -260,6 +261,7 @@ export function settingsView(app) {
       vacationField(state.vacationDays, (days) => app.update((s) => { s.vacationDays = days; })),
       freeTimeField(state.freeMinutes, (minutes) => app.update((s) => { s.freeMinutes = minutes; })),
     ),
+    shareGroup(state, today),
     h(
       'div',
       { class: 'group' },
@@ -285,6 +287,31 @@ export function settingsView(app) {
       ),
     ),
     h('p', { class: 'note' }, t('version', { v: app.version })),
+  );
+}
+
+/** A link with the person's rules, to send to the people they work with. */
+function shareGroup(state, today) {
+  const link = rulesLink(rulesOf(state, today), `${location.origin}${location.pathname}`);
+  const input = h('input', {
+    type: 'text', id: 'share-link', value: link, readonly: true, dir: 'ltr', 'aria-label': t('shareLabel'), onfocus: (e) => e.target.select(),
+  });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast(t('linkCopied'));
+    } catch {
+      input.focus();
+      toast(t('copyFailed'));
+    }
+  };
+  return h(
+    'div',
+    { class: 'group' },
+    h('h3', {}, t('shareTitle')),
+    h('p', {}, t('shareNote')),
+    h('div', { class: 'share' }, input, button(t('copyLink'), copy, { cls: 'btn-main', id: 'copy-link', iconName: 'link' })),
+    h('p', { class: 'note' }, t('shareSafe')),
   );
 }
 

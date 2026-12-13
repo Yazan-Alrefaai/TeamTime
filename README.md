@@ -98,7 +98,18 @@ TeamTime works for any company. Everything that differs between companies is set
 
 Add your country's or company's own holidays, such as a national day, in **Days off**: choose **Holiday** and tick **Repeats every year**. You only do this once.
 
-A team lead at another company can also publish their own copy, so their team starts with the right choices. Download this repository (**Code > Download ZIP**) and unzip it. Then follow [Publish TeamTime on GitHub](#publish-teamtime-on-github-once) and change `app/team.json`.
+### Share your rules with your team
+
+One person sets up TeamTime with the company's rules, opens **Settings > Share your rules** and clicks **Copy link**. Then they send the link to the others, by email or in a chat.
+
+- **Someone new** who opens the link starts setup with the rules filled in: planned hours, the day the week starts, vacation days, free hours, festivals, and the holidays added in **Days off**. They can still change anything.
+- **Someone who already uses TeamTime** sees the rules first and chooses **Use these rules**. Their hours, vacations and sick days stay as they are, and the new planned hours start this week.
+- The link has no names, hours, vacations or sick days in it. The rules are in the part after `#`, which browsers never send to a server.
+- With Safari on a Mac, links open in Safari rather than in the Dock app, so enter the rules by hand there.
+
+### Your own copy of TeamTime
+
+So that people who set up without the link also start with the right choices, a team lead can publish their own copy. Download this repository (**Code > Download ZIP**) and unzip it. Then follow [Publish TeamTime on GitHub](#publish-teamtime-on-github-once) and change `app/team.json`.
 
 ## For the team lead
 
@@ -197,5 +208,7 @@ TeamTime is plain HTML, CSS and JavaScript, with no packages to install. You nee
 **الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، وتعرض صفحة «العطل» ما استخدمته وما تبقى لك. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي.
 
 **لأي شركة:** يضبط كل شخص ساعاته وإجازاته والأعياد التي يعطلها مكتبه بنفسه. وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام».
+
+**شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
 
 **بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة».

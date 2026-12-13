@@ -2,9 +2,10 @@
 
 import { dayOf, minuteOf } from './dates.js';
 import { createClock } from './clock.js';
-import { openDay, openDayOff, openForgotten } from './dialogs.js';
+import { openDay, openDayOff, openForgotten, openRules } from './dialogs.js';
 import { finish, looksForgotten, planOn } from './hours.js';
 import { setupScreen } from './setup.js';
+import { holidayEntries, readRules, rulesInLink } from './rules.js';
 import { createStore, fillNewRules, fromBackup, newState, toBackup } from './store.js';
 import { DEFAULT_TEAM, readTeam } from './team.js';
 import { h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
@@ -15,6 +16,7 @@ import { monthWorkbook } from './xlsx.js';
 const TEAM_KEY = 'teamtime:team';
 const DISMISSED_KEY = 'teamtime:install-dismissed';
 const SEEN_KEY = 'teamtime:seen';
+const RULES_KEY = 'teamtime:rules';
 const VIEWS = { week: weekView, month: monthView, daysOff: daysOffView, settings: settingsView };
 const root = document.getElementById('app');
 const version = document.querySelector('meta[name=version]').content;
@@ -217,11 +219,69 @@ function run(storage) {
     }
   }
 
+  // Rules from a link someone shared. A new person starts setup with them. Anyone else is asked first.
+
+  let setupRules = null;
+
+  /** The rules in the # part of an address, once. The address loses them, so reloading doesn't ask again. */
+  function takeLink(hash) {
+    if (!hash.startsWith('#rules=')) return null;
+    if (location.hash === hash) history.replaceState(null, '', location.pathname + location.search);
+    try {
+      return rulesInLink(hash);
+    } catch (error) {
+      console.warn('This link has rules that can’t be read.', error);
+      toast(t('badLink'));
+      return null;
+    }
+  }
+
+  /** Kept until setup is done, in storage too, so installing the app halfway through setup doesn't lose them. */
+  function keepForSetup(rules) {
+    setupRules = rules;
+    draft = null;
+    try {
+      storage.setItem(RULES_KEY, JSON.stringify(rules.raw));
+    } catch {
+      // This window still has them.
+    }
+  }
+
+  function rulesForSetup() {
+    if (setupRules) return setupRules;
+    try {
+      const text = storage.getItem(RULES_KEY);
+      return text ? readRules(JSON.parse(text)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** A new person's first state: from the link's rules if there are any, otherwise from the team's. */
+  function startDraft(rules) {
+    const today = dayOf(Date.now());
+    const state = { ...newState(rules?.team ?? app.team, today), lang: deviceLanguage() };
+    if (rules) state.daysOff = holidayEntries(rules.team, today);
+    return state;
+  }
+
+  /** A link that arrives while TeamTime is already open. */
+  function openLink(hash) {
+    const rules = takeLink(hash);
+    if (!rules) return;
+    if (store.state) openRules(app, rules.team);
+    else {
+      keepForSetup(rules);
+      refocus(build);
+    }
+  }
+
   // Screens
 
   function build() {
     if (!store.state) {
-      draft ??= { ...newState(app.team, dayOf(Date.now())), lang: deviceLanguage() };
+      const rules = rulesForSetup();
+      draft ??= startDraft(rules);
       applyLanguage(draft.lang);
       root.dataset.tab = 'setup';
       root.removeAttribute('data-compact');
@@ -229,6 +289,7 @@ function run(storage) {
       navigator.clearAppBadge?.().catch(() => {});
       root.replaceChildren(...setupScreen(draft, {
         damaged: store.damaged,
+        fromLink: rules && { holidays: draft.daysOff.map((d) => d.name) },
         installSteps: app.canInstall() && !app.installPrompt ? app.installSteps() : null,
         begin: (state) => {
           if (!saving(() => store.replace(state))) return;
@@ -242,6 +303,9 @@ function run(storage) {
       return;
     }
     draft = null;
+    // Rules from a shared link were used in setup, or a restored backup took their place.
+    setupRules = null;
+    storage.removeItem(RULES_KEY);
     applyLanguage(store.state.lang ?? deviceLanguage());
     clock = createClock(app);
     view = h('main', { class: 'view' });
@@ -293,6 +357,10 @@ function run(storage) {
   });
 
   function showTab() {
+    if (location.hash.startsWith('#rules=')) {
+      openLink(location.hash);
+      return;
+    }
     const tab = location.hash.slice(1);
     app.tab = VIEWS[tab] ? tab : 'week';
     render();
@@ -353,13 +421,25 @@ function run(storage) {
     const known = storage.getItem(TEAM_KEY);
     if (known) app.team = readTeam(JSON.parse(known)).team;
     const loading = loadTeam();
-    // Only a new person has to wait, because their week starts from the team's settings.
-    if (!store.state) await Promise.race([loading, wait(3000)]);
+    let startHash = location.hash;
+    const link = takeLink(startHash);
+    if (link && !store.state) keepForSetup(link);
+    // Only a new person without a link waits, because their week starts from the team's settings.
+    if (!store.state && !link) await Promise.race([loading, wait(3000)]);
     app.tab = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'week';
     shownLanguage = store.state ? store.state.lang ?? deviceLanguage() : null;
     build();
+    if (link && store.state) openRules(app, link.team);
     tick();
     setInterval(tick, 1000);
+    // In an installed app that's already open, a link someone opens arrives here, not in the address.
+    window.launchQueue?.setConsumer((params) => {
+      if (!params.targetURL) return;
+      const { hash } = new URL(params.targetURL);
+      // A window that a link opened gets the link twice: in its address, used above, and here.
+      if (hash === startHash) startHash = null;
+      else openLink(hash);
+    });
   }
 
   window.addEventListener('hashchange', showTab);

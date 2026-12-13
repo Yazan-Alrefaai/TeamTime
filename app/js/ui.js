@@ -35,6 +35,7 @@ const LINES = {
   plus: 'M12 5v14M5 12h14',
   trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13',
   pencil: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 };
 const SHAPES = {
   holiday: star(12, 12, 10),
