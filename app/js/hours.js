@@ -1,0 +1,106 @@
+// Hours worked, hours planned, and how they compare. Everything is in whole minutes.
+
+import { addDays, dayOf, daysBetween, eachDay, minuteOf, weekday } from './dates.js';
+import { daysOffByDay } from './daysoff.js';
+
+export const DAY_MINUTES = 1440;
+
+/** Planned minutes for a day, from the plan that was in force then. */
+export function planOn(plans, day) {
+  const plan = plans.findLast((p) => p.from <= day) ?? plans[0];
+  return plan.minutes[weekday(day)];
+}
+
+/** Use a new plan from one day on. Earlier days keep the plan they were worked under. */
+export function changePlan(plans, from, minutes) {
+  return [...plans.filter((p) => p.from < from), { from, minutes }];
+}
+
+export const elapsed = (active, now) => Math.max(0, Math.floor((now - active.since) / 60_000));
+
+/**
+ * Each day of a period with its hours. Work past midnight belongs to the day it started.
+ * Days before the person began using the app are only expected if they have hours on them.
+ */
+export function daysIn(state, team, from, to, now) {
+  const off = daysOffByDay(state, team, from, to);
+  return eachDay(from, to).map((day) => {
+    const entries = state.days[day] ?? [];
+    const running = state.active?.day === day ? { in: state.active.in, minutes: elapsed(state.active, now) } : null;
+    const worked = entries.reduce((sum, e) => sum + e.out - e.in, running?.minutes ?? 0);
+    const plan = planOn(state.plans, day);
+    const dayOff = off.get(day) ?? null;
+    const expected = day >= state.startDate || worked > 0;
+    return {
+      day, entries, running, worked, plan,
+      off: dayOff,
+      target: expected && !dayOff ? plan : 0,
+      saved: expected && dayOff ? plan : 0,
+    };
+  });
+}
+
+/**
+ * Totals for a list of days. `balance` is how far ahead (+) or behind (-) the plan the person is:
+ * finished days count in full, while today and later only count once they go over.
+ */
+export function sumUp(days, today) {
+  const total = { worked: 0, target: 0, saved: 0, balance: 0 };
+  for (const d of days) {
+    const difference = d.worked - d.target;
+    total.worked += d.worked;
+    total.target += d.target;
+    total.saved += d.saved;
+    total.balance += d.day < today ? difference : Math.max(0, difference);
+  }
+  return total;
+}
+
+/** A moment as minutes after midnight on another day, so it can pass 1440. */
+const minutesAfter = (day, ms) => daysBetween(day, dayOf(ms)) * DAY_MINUTES + minuteOf(ms);
+
+/** The finished entry for a running clock. */
+export function finish(active, now) {
+  const wall = minutesAfter(active.day, now);
+  const real = active.in + elapsed(active, now);
+  // They differ by more than rounding only if the device changed time zone or daylight saving on the way.
+  return { in: active.in, out: Math.abs(wall - real) <= 1 ? wall : real };
+}
+
+/** True when the clock has run so long that stopping was probably forgotten. */
+export function looksForgotten(active, plan, now) {
+  const since = Math.max(active.since, active.stillWorkingAt ?? 0);
+  return (now - since) / 60_000 >= Math.max(12 * 60, plan + 3 * 60);
+}
+
+/** A likely leaving time for a forgotten clock: when that day's plan would have been complete. */
+export function likelyEnd(active, remaining, now) {
+  return Math.min(active.in + Math.max(60, remaining), minutesAfter(active.day, now));
+}
+
+/** Turn two clock times into an entry. An end before the start means the next day. */
+export function toEntry(start, end) {
+  if (start == null || end == null) return { in: start, out: end };
+  return { in: start, out: end < start ? end + DAY_MINUTES : end };
+}
+
+/** What is wrong with each edited entry: 'missing', 'same', 'future', 'overlap' or null. */
+export function entryProblems(state, day, entries, now, activeIn = state.active?.in) {
+  const shift = (list, by) => (list ?? []).map((e) => ({ in: e.in + by, out: e.out + by }));
+  const others = [
+    ...shift(state.days[addDays(day, -1)], -DAY_MINUTES),
+    ...shift(state.days[addDays(day, 1)], DAY_MINUTES),
+  ];
+  if (state.active) {
+    const start = state.active.day === day ? activeIn : state.active.in;
+    others.push({ in: start + daysBetween(day, state.active.day) * DAY_MINUTES, out: Infinity });
+  }
+  const limit = minutesAfter(day, now);
+  return entries.map((entry, i) => {
+    if (entry.in == null || entry.out == null) return 'missing';
+    if (entry.in === entry.out) return 'same';
+    if (entry.out > limit) return 'future';
+    const clashes = (e) => e.in != null && e.out != null && entry.in < e.out && e.in < entry.out;
+    return others.some(clashes) || entries.some((e, j) => j !== i && clashes(e)) ? 'overlap' : null;
+  });
+}

@@ -1,0 +1,236 @@
+// Dialogs for correcting a day, adding days off and closing a forgotten clock.
+
+import { dayOf, fromClock, minuteOf, msAt, toClock, yearOf } from './dates.js';
+import { daysOffByDay } from './daysoff.js';
+import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry } from './hours.js';
+import { button, choice, field, h, icon, openDialog } from './ui.js';
+import { dateRange, dayOffName, duration, fullDay, t, timeOfDay, weekdayName } from './words.js';
+
+const timeInput = (value, label, oninput, props = {}) => h('input', { type: 'time', value, 'aria-label': label, oninput: (e) => oninput(e.target.value), ...props });
+
+/** Correct the hours of a day, or say what kind of day it is. */
+export function openDay(app, day) {
+  const { state, team } = app;
+  const now = Date.now();
+  const isFuture = day > dayOf(now);
+  const active = state.active?.day === day ? state.active : null;
+  let activeStart = active && toClock(active.in);
+  let rows = (state.days[day] ?? []).map((e) => ({ start: toClock(e.in), end: toClock(e.out) }));
+  if (!rows.length && !active && !isFuture) rows = [{ start: '', end: '' }];
+
+  // What the day would be without a mark on it, for example a festival.
+  const usual = daysOffByDay({ ...state, marks: {} }, team, day, day).get(day);
+  const usualKind = usual?.kind ?? 'work';
+  let kind = state.marks[day] ?? usualKind;
+  const kindLabel = (k) => (usual && usual.kind === k ? dayOffName(usual) : t(k));
+
+  const list = h('div', { class: 'entries' });
+  const activeError = h('p', { class: 'error', role: 'alert' });
+  const toEntries = () => rows.map((r) => toEntry(fromClock(r.start), fromClock(r.end)));
+
+  function drawRow(row) {
+    const result = h('span', { class: 'entry-length' });
+    row.error = h('p', { class: 'error', role: 'alert' });
+    const measure = () => {
+      const e = toEntry(fromClock(row.start), fromClock(row.end));
+      const complete = e.in != null && e.out != null && e.out !== e.in;
+      result.textContent = complete ? duration(e.out - e.in) + (e.out > DAY_MINUTES ? `, ${t('nextDay')}` : '') : '';
+      row.error.textContent = '';
+    };
+    measure();
+    row.input = timeInput(row.start, t('startTime'), (v) => { row.start = v; measure(); });
+    return h(
+      'div',
+      { class: 'entry' },
+      row.input,
+      h('span', { 'aria-hidden': 'true' }, '–'),
+      timeInput(row.end, t('endTime'), (v) => { row.end = v; measure(); }),
+      result,
+      h('button', {
+        type: 'button',
+        class: 'arrow',
+        'aria-label': t('remove'),
+        onclick: () => {
+          rows = rows.filter((r) => r !== row);
+          draw();
+        },
+      }, icon('trash')),
+      row.error,
+    );
+  }
+
+  function draw() {
+    list.replaceChildren(...rows.map(drawRow));
+    if (active) {
+      list.append(h(
+        'div',
+        { class: 'entry' },
+        timeInput(activeStart, t('startTime'), (v) => { activeStart = v; activeError.textContent = ''; }),
+        h('span', { 'aria-hidden': 'true' }, '–'),
+        h('span', { class: 'entry-now' }, t('stillRunning')),
+        activeError,
+      ));
+    }
+  }
+  draw();
+
+  function submit() {
+    rows = rows.filter((r) => r.start || r.end);
+    const entries = toEntries();
+    const activeIn = active && fromClock(activeStart);
+    const problems = entryProblems(state, day, entries, now, activeIn ?? active?.in);
+    let activeProblem = null;
+    if (active && activeIn == null) activeProblem = 'missing';
+    else if (active && msAt(day, activeIn) > now) activeProblem = 'future';
+    if (activeProblem || problems.some(Boolean)) {
+      draw();
+      problems.forEach((p, i) => { if (p) rows[i].error.textContent = t(p); });
+      if (activeProblem) activeError.textContent = t(activeProblem);
+      rows[problems.findIndex(Boolean)]?.input.focus();
+      return false;
+    }
+    return app.update((s) => {
+      if (entries.length) s.days[day] = entries.sort((a, b) => a.in - b.in);
+      else delete s.days[day];
+      if (s.active && active && activeIn !== active.in) Object.assign(s.active, { in: activeIn, since: msAt(day, activeIn) });
+      if (kind === usualKind) delete s.marks[day];
+      else s.marks[day] = kind;
+    });
+  }
+
+  const planned = planOn(state.plans, day);
+  openDialog({
+    title: fullDay(day),
+    subtitle: planned ? `${duration(planned)} ${t('planned')}` : t('noPlan'),
+    body: [
+      isFuture
+        ? h('p', { class: 'note' }, t('notYet'))
+        : h('fieldset', {}, h('legend', {}, t('hoursTitle')), list, button(t('addHours'), () => {
+          rows.push({ start: '', end: '' });
+          draw();
+          rows.at(-1).input.focus();
+        }, { iconName: 'plus' })),
+      choice('day-kind', t('dayIs'), [
+        ['work', t('normalDay')],
+        ...['holiday', 'vacation', 'sick'].map((k) => [k, kindLabel(k), k]),
+      ], kind, (value) => { kind = value; }),
+    ],
+    submitLabel: t('save'),
+    submit,
+  });
+}
+
+/** Add days off (`entry` is null), or change ones that exist. Shared holidays only change for one year. */
+export function openDayOff(app, entry) {
+  const today = dayOf(Date.now());
+  const shared = entry && entry.source !== 'own';
+  const saved = entry && !shared ? app.state.daysOff.find((d) => d.id === entry.id) : null;
+  let kind = entry?.kind ?? 'holiday';
+  const first = h('input', { type: 'date', id: 'off-from', value: saved?.from ?? entry?.from ?? today, required: true });
+  const last = h('input', { type: 'date', id: 'off-to', value: saved?.to ?? entry?.to ?? today, required: true });
+  const name = h('input', { type: 'text', id: 'off-name', value: saved?.name ?? '', maxlength: 80, placeholder: t('namePlaceholder') });
+  const yearly = h('input', { type: 'checkbox', id: 'off-yearly', checked: saved?.yearly });
+  const error = h('p', { class: 'error', role: 'alert' });
+  first.addEventListener('change', () => { if (first.value > last.value) last.value = first.value; });
+
+  function submit() {
+    if (!first.value || !last.value || last.value < first.value) {
+      error.textContent = t('badDates');
+      last.focus();
+      return false;
+    }
+    const dates = { from: first.value, to: last.value };
+    if (shared) return app.changeHoliday(entry.key, dates);
+    const next = { id: saved?.id ?? Math.random().toString(36).slice(2), name: name.value.trim(), kind, ...dates, yearly: yearly.checked };
+    return app.update((s) => {
+      s.daysOff = saved ? s.daysOff.map((d) => (d.id === saved.id ? next : d)) : [...s.daysOff, next];
+    });
+  }
+
+  const remove = {
+    label: t(shared ? 'notThisYear' : 'remove'),
+    cls: 'btn-danger-quiet',
+    run: () => (shared
+      ? app.changeHoliday(entry.key, null)
+      : app.update((s) => { s.daysOff = s.daysOff.filter((d) => d.id !== saved.id); })),
+  };
+  const dialog = openDialog({
+    title: shared ? dayOffName(entry) : t(entry ? 'editDaysOff' : 'addDaysOff'),
+    subtitle: shared ? dateRange(entry.from, entry.to, yearOf(today)) : null,
+    body: [
+      !shared && choice('off-kind', t('typeLabel'), ['holiday', 'vacation', 'sick'].map((k) => [k, t(k), k]), kind, (value) => { kind = value; }),
+      !shared && field(t('nameLabel'), name),
+      h('div', { class: 'pair' }, field(t('firstDay'), first), field(t('lastDay'), last)),
+      error,
+      !shared && h('label', { class: 'check' }, yearly, h('span', {}, t('everyYear'))),
+      entry?.changed && button(t('usualDates'), () => {
+        app.changeHoliday(entry.key, undefined);
+        dialog.close();
+      }),
+    ],
+    submitLabel: t('save'),
+    submit,
+    secondary: entry && remove,
+  });
+}
+
+/** The clock has been running for a very long time: ask when the person really left. */
+export function openForgotten(app, { oncancel }) {
+  const { state, team } = app;
+  const { active } = state;
+  const now = Date.now();
+  const earlier = (state.days[active.day] ?? []).reduce((sum, e) => sum + e.out - e.in, 0);
+  const isOff = daysOffByDay(state, team, active.day, active.day).has(active.day);
+  const remaining = isOff ? 0 : planOn(state.plans, active.day) - earlier;
+  const input = h('input', { type: 'time', id: 'left-at', value: toClock(likelyEnd(active, remaining, now)) });
+  const result = h('p', { class: 'note' });
+  const error = h('p', { class: 'error', role: 'alert' });
+  const entry = () => toEntry(active.in, fromClock(input.value));
+  const measure = () => {
+    const e = entry();
+    error.textContent = '';
+    result.textContent = e.out != null && e.out !== e.in ? duration(e.out - e.in) + (e.out > DAY_MINUTES ? `, ${t('nextDay')}` : '') : '';
+  };
+  input.addEventListener('input', measure);
+  measure();
+
+  // If the app stopped being open well before now, but less than a day after the start, offer that time.
+  const seen = app.lastSeen();
+  const lastOpen = seen > active.since && seen - active.since < DAY_MINUTES * 60_000 && now - seen > 15 * 60_000 && button(
+    t('lastOpen', { time: timeOfDay(minuteOf(seen)) }),
+    () => {
+      input.value = toClock(minuteOf(seen));
+      measure();
+      input.focus();
+    },
+    { id: 'use-last-open' },
+  );
+
+  openDialog({
+    title: t('forgotTitle'),
+    body: [
+      h('p', {}, t('forgotBody', { day: weekdayName(active.day), time: timeOfDay(active.in), h: duration(elapsed(active, now)) })),
+      field(t('whenLeft'), input),
+      lastOpen,
+      result,
+      error,
+    ],
+    submitLabel: t('saveHours'),
+    submit() {
+      const e = entry();
+      const [problem] = entryProblems({ ...state, active: null }, active.day, [e], now);
+      if (problem) {
+        error.textContent = t(problem);
+        input.focus();
+        return false;
+      }
+      return app.stopWith(e);
+    },
+    secondary: {
+      label: t('stillWorking'),
+      replacesCancel: true,
+      run: () => app.update((s) => { if (s.active) s.active.stillWorkingAt = now; }),
+    },
+    oncancel,
+  });
+}

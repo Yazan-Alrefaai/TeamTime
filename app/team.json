@@ -1,0 +1,25 @@
+{
+  "weekStartsOn": "sunday",
+  "hoursPerDay": {
+    "sunday": 10,
+    "monday": 7,
+    "tuesday": 6,
+    "wednesday": 6,
+    "thursday": 6,
+    "friday": 0,
+    "saturday": 5
+  },
+  "festivals": {
+    "new-year": 1,
+    "eid-al-fitr": 3,
+    "mothers-day": 1,
+    "easter-western": 1,
+    "easter-orthodox": 1,
+    "labour-day": 1,
+    "eid-al-adha": 4,
+    "islamic-new-year": 1,
+    "prophets-birthday": 1,
+    "christmas": 1
+  },
+  "holidays": []
+}

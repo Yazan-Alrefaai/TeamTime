@@ -1,0 +1,78 @@
+// Turns data into text in the chosen language.
+
+import { utcDate, yearOf } from './dates.js';
+import { STRINGS } from './strings.js';
+
+let lang = 'en';
+let format = {};
+
+export const languages = { en: 'English', ar: 'العربية' };
+
+/** Times follow the device's 12 or 24-hour setting, the same as its time pickers do. */
+export function setLanguage(next, device = 'en-GB') {
+  lang = next;
+  const locale = lang === 'ar' ? 'ar-SY-u-nu-latn' : device.startsWith('en') ? device : 'en-GB';
+  const { hourCycle } = new Intl.DateTimeFormat(device, { hour: 'numeric' }).resolvedOptions();
+  const twelveHour = hourCycle === 'h11' || hourCycle === 'h12';
+  const date = (options) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options });
+  format = {
+    weekday: date({ weekday: 'long' }),
+    // Full Arabic weekday names don't fit narrow columns, so those use the usual single letters.
+    weekdayShort: date({ weekday: lang === 'ar' ? 'narrow' : 'short' }),
+    dayNumber: date({ day: 'numeric' }),
+    day: date({ day: 'numeric', month: 'long' }),
+    dayWithYear: date({ day: 'numeric', month: 'long', year: 'numeric' }),
+    fullDay: date({ weekday: 'long', day: 'numeric', month: 'long' }),
+    month: date({ month: 'long', year: 'numeric' }),
+    time: date({ hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: twelveHour ? 'h12' : 'h23' }),
+    plural: new Intl.PluralRules(lang),
+  };
+}
+
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
+
+export const t = (key, values = {}) => fill(STRINGS[lang][key], values);
+export const countDays = (n) => fill(STRINGS[lang].days[format.plural.select(n)] ?? STRINGS[lang].days.other, { n });
+
+export const weekdayName = (day) => format.weekday.format(utcDate(day));
+export const weekdayShort = (day) => format.weekdayShort.format(utcDate(day));
+export const dayNumber = (day) => format.dayNumber.format(utcDate(day));
+export const fullDay = (day) => format.fullDay.format(utcDate(day));
+export const monthName = (day) => format.month.format(utcDate(day));
+export const timeOfDay = (minute) => format.time.format(Date.UTC(2000, 0, 1, 0, minute));
+
+/** One day or a span of days, with the year only when it isn't the current one. */
+export function dateRange(from, to, thisYear) {
+  const style = yearOf(from) === thisYear && yearOf(to) === thisYear ? format.day : format.dayWithYear;
+  return from === to ? style.format(utcDate(from)) : style.formatRange(utcDate(from), utcDate(to));
+}
+
+/** 610 becomes "10h 10m". */
+export function duration(minutes) {
+  const { hourUnit, minuteUnit } = STRINGS[lang];
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!m) return `${h}${hourUnit}`;
+  return h ? `${h}${hourUnit} ${m}${minuteUnit}` : `${m}${minuteUnit}`;
+}
+
+/** 610 becomes "10:10", for narrow columns. */
+export const hoursMinutes = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+
+export const festivalName = (id) => STRINGS[lang].festivals[id];
+export const dayOffName = (off) => (off.festival ? festivalName(off.festival) : off.name || t(off.kind));
+
+/** A whole day in one sentence, for screen readers and tooltips. */
+export function describeDay(d) {
+  const day = fullDay(d.day);
+  if (d.off && !d.worked) return t('dayOffLabel', { day, name: dayOffName(d.off) });
+  if (d.target) return t('dayWorked', { day, h: duration(d.worked), target: duration(d.target) });
+  return d.worked ? t('dayExtra', { day, h: duration(d.worked) }) : t('dayFree', { day });
+}
+
+/** How a total compares with the plan. A finished period is over or under, a current one ahead or behind. */
+export function standing({ balance }, finished) {
+  if (!balance) return t(finished ? 'exact' : 'onPlan');
+  const key = finished ? ['over', 'under'] : ['ahead', 'behind'];
+  return t(key[balance > 0 ? 0 : 1], { h: duration(Math.abs(balance)) });
+}

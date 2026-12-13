@@ -1,0 +1,168 @@
+// Everything a person records, kept in this browser's storage and nowhere else.
+
+import { isDay, weekRange } from './dates.js';
+import { FESTIVALS } from './daysoff.js';
+import { DAY_MINUTES } from './hours.js';
+
+// github.io sites of one account share storage, so the key carries the app's name.
+const KEY = 'teamtime:data';
+const DAMAGED_KEY = 'teamtime:damaged';
+const VERSION = 1;
+
+export const KINDS = ['holiday', 'vacation', 'sick'];
+
+export function newState(team, today) {
+  return {
+    version: VERSION,
+    name: '',
+    lang: null,
+    weekStart: team.weekStart,
+    startDate: today,
+    plans: [{ from: weekRange(today, team.weekStart).from, minutes: [...team.minutes] }],
+    days: {},
+    active: null,
+    marks: {},
+    daysOff: [],
+    festivals: { ...team.festivals },
+    changes: {},
+    lastBackup: null,
+  };
+}
+
+const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const isText = (v, max) => typeof v === 'string' && v.length <= max;
+const isSpan = (v) => isObject(v) && isDay(v.from) && isDay(v.to) && v.from <= v.to;
+
+/** Check saved data or a backup field by field, and keep only what the app knows. Throws if it's unusable. */
+export function cleanState(raw) {
+  const check = (ok, field) => {
+    if (!ok) throw new Error(`Unreadable ${field}`);
+  };
+  const entriesOf = (object, field, each) => {
+    check(isObject(object), field);
+    return Object.fromEntries(Object.entries(object).map(([key, value]) => [key, each(key, value)]));
+  };
+
+  check(isObject(raw) && raw.version === VERSION, 'version');
+  check(isText(raw.name, 80), 'name');
+  check([null, 'en', 'ar'].includes(raw.lang), 'language');
+  check(isInt(raw.weekStart, 0, 6), 'week start');
+  check(isDay(raw.startDate), 'start date');
+  check(raw.lastBackup === null || Number.isFinite(raw.lastBackup), 'backup date');
+  check(Array.isArray(raw.plans) && raw.plans.length > 0, 'plan');
+  check(Array.isArray(raw.daysOff), 'days off');
+
+  const { active } = raw;
+  check(active === null || (isObject(active) && isDay(active.day) && isInt(active.in, 0, DAY_MINUTES - 1)
+    && Number.isFinite(active.since)), 'running clock');
+
+  return {
+    version: VERSION,
+    name: raw.name,
+    lang: raw.lang,
+    weekStart: raw.weekStart,
+    startDate: raw.startDate,
+    plans: raw.plans.map((p) => {
+      check(isObject(p) && isDay(p.from) && Array.isArray(p.minutes) && p.minutes.length === 7
+        && p.minutes.every((m) => isInt(m, 0, DAY_MINUTES)), 'plan');
+      return { from: p.from, minutes: [...p.minutes] };
+    }).sort((a, b) => (a.from < b.from ? -1 : 1)),
+    days: entriesOf(raw.days, 'hours', (day, list) => {
+      check(isDay(day) && Array.isArray(list), 'hours');
+      return list.map((e) => {
+        check(isObject(e) && isInt(e.in, 0, DAY_MINUTES - 1) && isInt(e.out, e.in + 1, e.in + DAY_MINUTES * 2), 'hours');
+        return { in: e.in, out: e.out };
+      });
+    }),
+    active: active && {
+      day: active.day,
+      in: active.in,
+      since: active.since,
+      ...(Number.isFinite(active.stillWorkingAt) && { stillWorkingAt: active.stillWorkingAt }),
+    },
+    marks: entriesOf(raw.marks, 'day marks', (day, kind) => {
+      check(isDay(day) && ['work', ...KINDS].includes(kind), 'day marks');
+      return kind;
+    }),
+    daysOff: raw.daysOff.map((d) => {
+      check(isSpan(d) && isText(d.id, 60) && isText(d.name, 80) && KINDS.includes(d.kind), 'days off');
+      return { id: d.id, name: d.name, kind: d.kind, from: d.from, to: d.to, yearly: d.yearly === true };
+    }),
+    festivals: Object.fromEntries(Object.entries(entriesOf(raw.festivals, 'festivals', (_, days) => {
+      check(isInt(days, 1, 30), 'festivals');
+      return days;
+    })).filter(([id]) => FESTIVALS.some((f) => f.id === id))),
+    changes: entriesOf(raw.changes, 'holiday changes', (_, change) => {
+      check(change === null || isSpan(change), 'holiday changes');
+      return change && { from: change.from, to: change.to };
+    }),
+    lastBackup: raw.lastBackup,
+  };
+}
+
+export const toBackup = (state, savedAt) => JSON.stringify({ app: 'TeamTime', savedAt, data: state }, null, 2);
+
+/** The state inside a backup file. Throws if the file isn't one. */
+export function fromBackup(text) {
+  const file = JSON.parse(text);
+  if (file?.app !== 'TeamTime') throw new Error('Not a TeamTime backup');
+  return cleanState(file.data);
+}
+
+/**
+ * Holds the state and saves every change straight away. `storage` is localStorage in the app.
+ * Each change is applied to what is saved now, so two open windows can't undo each other's work.
+ */
+export function createStore(storage) {
+  const listeners = new Set();
+  let state = null;
+  let damaged = false;
+
+  const read = () => {
+    const text = storage.getItem(KEY);
+    if (text === null) return null;
+    try {
+      return cleanState(JSON.parse(text));
+    } catch {
+      storage.setItem(DAMAGED_KEY, text);
+      damaged = true;
+      return null;
+    }
+  };
+  const tell = () => listeners.forEach((listener) => listener(state));
+  const save = (next) => {
+    storage.setItem(KEY, JSON.stringify(next));
+    state = next;
+    tell();
+  };
+
+  return {
+    get state() { return state; },
+    /** True when saved data existed but couldn't be read. A copy is kept under another key. */
+    get damaged() { return damaged; },
+    open() {
+      state = read();
+      return state;
+    },
+    replace(next) { save(cleanState(next)); },
+    update(change) {
+      const next = structuredClone(read() ?? state);
+      change(next);
+      save(next);
+    },
+    erase() {
+      storage.removeItem(KEY);
+      storage.removeItem(DAMAGED_KEY);
+      state = null;
+      tell();
+    },
+    /** Pick up a change made in another window. */
+    reload(key) {
+      if (key !== null && key !== KEY) return;
+      state = read();
+      tell();
+    },
+    subscribe(listener) { listeners.add(listener); },
+  };
+}

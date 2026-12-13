@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createStore, fromBackup, newState, toBackup } from '../app/js/store.js';
+
+const TEAM = { weekStart: 0, minutes: [600, 420, 360, 360, 360, 0, 300], festivals: { christmas: 1 }, holidays: [] };
+
+function fakeStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    removeItem: (key) => data.delete(key),
+  };
+}
+
+const used = () => ({
+  ...newState(TEAM, '2026-12-06'),
+  name: 'Lina',
+  days: { '2026-12-06': [{ in: 480, out: 1080 }] },
+  active: { day: '2026-12-07', in: 540, since: 1_796_600_000_000 },
+  marks: { '2026-12-08': 'sick' },
+  daysOff: [{ id: 'x', name: 'Trip', kind: 'vacation', from: '2026-12-20', to: '2026-12-22', yearly: false }],
+  changes: { 'christmas@2026': null },
+});
+
+test('a running clock is still running after the app closes', () => {
+  const storage = fakeStorage();
+  const first = createStore(storage);
+  first.replace(used());
+  const second = createStore(storage);
+  assert.deepEqual(second.open(), used());
+});
+
+test('a change in one window does not undo a change in another', () => {
+  const storage = fakeStorage();
+  const a = createStore(storage);
+  const b = createStore(storage);
+  a.replace(newState(TEAM, '2026-12-06'));
+  b.open();
+  a.update((s) => { s.days['2026-12-06'] = [{ in: 480, out: 600 }]; });
+  b.update((s) => { s.name = 'Lina'; });
+  assert.deepEqual(createStore(storage).open().days, { '2026-12-06': [{ in: 480, out: 600 }] });
+  assert.equal(b.state.name, 'Lina');
+});
+
+test('if saving fails, the app does not pretend it worked', () => {
+  const storage = fakeStorage();
+  const store = createStore(storage);
+  store.replace(newState(TEAM, '2026-12-06'));
+  storage.setItem = () => { throw new Error('full'); };
+  assert.throws(() => store.update((s) => { s.name = 'Lina'; }));
+  assert.equal(store.state.name, '');
+});
+
+test('damaged data is set aside, not deleted', () => {
+  const storage = fakeStorage({ 'teamtime:data': '{"version":1,' });
+  const store = createStore(storage);
+  assert.equal(store.open(), null);
+  assert.equal(store.damaged, true);
+  assert.equal(storage.data.get('teamtime:damaged'), '{"version":1,');
+});
+
+test('a backup brings everything back', () => {
+  assert.deepEqual(fromBackup(toBackup(used(), '2026-12-10T10:00:00Z')), used());
+});
+
+test('files that are not a good backup are refused', () => {
+  const broken = (change) => {
+    const state = used();
+    change(state);
+    return toBackup(state);
+  };
+  assert.throws(() => fromBackup('hello'));
+  assert.throws(() => fromBackup('{"app":"Other"}'));
+  assert.throws(() => fromBackup(broken((s) => { s.days['2026-12-06'][0].out = 10; })));
+  assert.throws(() => fromBackup(broken((s) => { s.days['2026-13-06'] = []; })));
+  assert.throws(() => fromBackup(broken((s) => { s.plans = []; })));
+  assert.throws(() => fromBackup(broken((s) => { s.version = 2; })));
+});

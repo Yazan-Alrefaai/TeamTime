@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addDays, dayOf, isDay, monthRange, msAt, weekRange, weekday } from '../app/js/dates.js';
+import {
+  changePlan, daysIn, entryProblems, finish, likelyEnd, looksForgotten, planOn, sumUp, toEntry,
+} from '../app/js/hours.js';
+import { newState } from '../app/js/store.js';
+
+const H = 60;
+// Sunday 10h, Monday 7h, Tuesday to Thursday 6h, Friday off, Saturday 5h: 40 hours.
+const WEEK = [10 * H, 7 * H, 6 * H, 6 * H, 6 * H, 0, 5 * H];
+const TEAM = { weekStart: 0, minutes: WEEK, festivals: {}, holidays: [] };
+const entry = (from, to) => ({ in: from * H, out: to * H });
+
+// Sunday 6 December 2026 starts the week used in most tests.
+const SUN = '2026-12-06';
+const day = (n) => addDays(SUN, n);
+const stateWith = (changes = {}) => ({ ...newState(TEAM, '2026-01-01'), ...changes });
+const week = (state, now, team = TEAM) => daysIn(state, team, SUN, day(6), now);
+
+test('dates: weeks start on the chosen day', () => {
+  assert.equal(weekday(SUN), 0);
+  assert.deepEqual(weekRange('2026-12-10', 0), { from: '2026-12-06', to: '2026-12-12' });
+  assert.deepEqual(weekRange('2026-12-10', 6), { from: '2026-12-05', to: '2026-12-11' });
+  assert.deepEqual(weekRange('2026-12-06', 0), { from: '2026-12-06', to: '2026-12-12' });
+  assert.deepEqual(weekRange('2026-12-06', 1), { from: '2026-11-30', to: '2026-12-06' });
+});
+
+test('dates: months, including leap years, and invalid dates', () => {
+  assert.deepEqual(monthRange('2026-12-10'), { from: '2026-12-01', to: '2026-12-31' });
+  assert.deepEqual(monthRange('2028-02-10'), { from: '2028-02-01', to: '2028-02-29' });
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(isDay('2027-02-29'), false);
+  assert.equal(isDay('2028-02-29'), true);
+  assert.equal(isDay('yesterday'), false);
+});
+
+test('a full week adds up to 40 hours', () => {
+  const state = stateWith({
+    days: {
+      [day(0)]: [entry(8, 18)],
+      [day(1)]: [entry(9, 13), entry(14, 17)],
+      [day(2)]: [entry(9, 15)],
+      [day(3)]: [entry(9, 15)],
+      [day(4)]: [entry(9, 15)],
+      [day(6)]: [entry(9, 14)],
+    },
+  });
+  const total = sumUp(week(state, msAt(day(8), 0)), day(8));
+  assert.deepEqual(total, { worked: 40 * H, target: 40 * H, saved: 0, balance: 0 });
+});
+
+test('in the middle of a day, only finished days can put you behind', () => {
+  const state = stateWith({
+    days: { [day(0)]: [entry(8, 18)], [day(1)]: [entry(9, 17)], [day(2)]: [entry(9, 14)], [day(3)]: [entry(9, 15)] },
+    active: { day: day(4), in: 9 * H, since: msAt(day(4), 9 * H) },
+  });
+  const days = week(state, msAt(day(4), 12 * H));
+  assert.equal(days[4].worked, 3 * H);
+  assert.deepEqual(days[4].running, { in: 9 * H, minutes: 3 * H });
+  assert.equal(days[3].running, null);
+  const total = sumUp(days, day(4));
+  assert.equal(total.worked, (10 + 8 + 5 + 6 + 3) * H);
+  // Monday +1h and Tuesday -1h cancel out, and today's missing 3h are not counted yet.
+  assert.equal(total.balance, 0);
+});
+
+test('a holiday on a planned day lowers the target by that day, and on a free day by nothing', () => {
+  const off = (n) => ({ id: `d${n}`, name: 'Festival', kind: 'holiday', from: day(n), to: day(n), yearly: false });
+  const sunday = sumUp(week(stateWith({ daysOff: [off(0)] }), msAt(day(0), 0)), day(0));
+  assert.equal(sunday.target, 30 * H);
+  assert.equal(sunday.saved, 10 * H);
+  const friday = sumUp(week(stateWith({ daysOff: [off(5)] }), msAt(day(0), 0)), day(0));
+  assert.equal(friday.target, 40 * H);
+  assert.equal(friday.saved, 0);
+});
+
+test('working on a day off counts as extra', () => {
+  const state = stateWith({ marks: { [day(1)]: 'vacation' }, days: { [day(1)]: [entry(9, 11)] } });
+  const days = week(state, msAt(day(8), 0));
+  assert.equal(days[1].target, 0);
+  assert.equal(days[1].worked - days[1].target, 2 * H);
+});
+
+test('the month target adds up each planned day and is not four weeks of 40', () => {
+  const { from, to } = monthRange('2026-12-10');
+  const state = stateWith({ marks: { '2026-12-25': 'holiday', '2026-12-27': 'holiday' } });
+  const total = sumUp(daysIn(state, TEAM, from, to, msAt(from, 0)), from);
+  // December 2026 has 4 of each weekday, plus a fifth Tuesday, Wednesday and Thursday.
+  const full = 4 * 40 + 3 * 6;
+  assert.equal(total.target, (full - 10) * H); // Friday 25 is free anyway, Sunday 27 was 10h
+});
+
+test('days before someone started are not expected unless they add hours to them', () => {
+  const state = stateWith({ startDate: day(4), days: { [day(0)]: [entry(8, 17)] } });
+  const days = week(state, msAt(day(4), 8 * H));
+  assert.deepEqual(days.map((d) => d.target / H), [10, 0, 0, 0, 6, 0, 5]);
+  assert.equal(sumUp(days, day(4)).balance, -1 * H);
+});
+
+test('a new plan leaves earlier weeks as they were', () => {
+  const first = [{ from: '2026-01-04', minutes: WEEK }];
+  const eight = [8 * H, 8 * H, 8 * H, 8 * H, 8 * H, 0, 0];
+  const plans = changePlan(first, SUN, eight);
+  assert.equal(planOn(plans, addDays(SUN, -1)), 5 * H);
+  assert.equal(planOn(plans, SUN), 8 * H);
+  assert.equal(planOn(plans, '2025-06-01'), 10 * H, 'before the first plan, the first plan applies');
+  assert.equal(changePlan(plans, SUN, WEEK).length, 2, 'changing twice in a week replaces the change');
+});
+
+test('stopping the clock uses the times on the clock, to the minute', () => {
+  const since = msAt(SUN, 9 * H + 12) + 40_000;
+  const active = { day: SUN, in: 9 * H + 12, since };
+  assert.deepEqual(finish(active, msAt(SUN, 13 * H + 1) + 10_000), { in: 9 * H + 12, out: 13 * H + 1 });
+  assert.deepEqual(finish(active, since + 5_000), { in: 9 * H + 12, out: 9 * H + 12 }, 'under a minute is empty');
+});
+
+test('work past midnight belongs to the day it started', () => {
+  const active = { day: SUN, in: 22 * H, since: msAt(SUN, 22 * H) };
+  const done = finish(active, msAt(day(1), 1 * H + 30));
+  assert.deepEqual(done, { in: 22 * H, out: 25 * H + 30 });
+  const days = week(stateWith({ days: { [SUN]: [done] } }), msAt(day(1), 2 * H));
+  assert.equal(days[0].worked, 3.5 * H);
+  assert.equal(days[1].worked, 0);
+});
+
+test('if the device changes time zone while the clock runs, the real hours are kept', () => {
+  // The wall clock says 4 hours have passed, but the running clock measured 5.
+  const active = { day: SUN, in: 9 * H, since: msAt(SUN, 13 * H) - 5 * H * 60_000 };
+  assert.equal(finish(active, msAt(SUN, 13 * H)).out, 14 * H);
+});
+
+test('a clock left running is noticed, but a long planned day is not', () => {
+  const active = { day: SUN, in: 8 * H, since: msAt(SUN, 8 * H) };
+  assert.equal(looksForgotten(active, 10 * H, msAt(SUN, 20 * H)), false);
+  assert.equal(looksForgotten(active, 10 * H, msAt(SUN, 21 * H)), true);
+  assert.equal(looksForgotten({ ...active, stillWorkingAt: msAt(SUN, 21 * H) }, 10 * H, msAt(SUN, 22 * H)), false);
+  assert.equal(likelyEnd(active, 10 * H, msAt(day(1), 7 * H)), 18 * H);
+  assert.equal(likelyEnd(active, 10 * H, msAt(SUN, 11 * H)), 11 * H, 'never later than now');
+});
+
+test('edited hours are checked for gaps, overlaps and the future', () => {
+  const now = msAt(day(1), 16 * H);
+  const state = stateWith({ days: { [day(0)]: [{ in: 22 * H, out: 26 * H }] } });
+  const problems = (entries) => entryProblems(state, day(1), entries, now);
+  assert.deepEqual(problems([entry(9, 12), entry(13, 16)]), [null, null]);
+  assert.deepEqual(problems([entry(9, 12), entry(12, 13)]), [null, null], 'touching is fine');
+  assert.deepEqual(problems([entry(9, 12), entry(11, 13)]), ['overlap', 'overlap']);
+  assert.deepEqual(problems([entry(1, 5)]), ['overlap'], "last night's work ran until 02:00");
+  assert.deepEqual(problems([entry(15, 17)]), ['future']);
+  assert.deepEqual(problems([{ in: 9 * H, out: null }]), ['missing']);
+  assert.deepEqual(problems([toEntry(9 * H, 9 * H)]), ['same']);
+});
+
+test('edited hours cannot overlap the running clock', () => {
+  const now = msAt(SUN, 16 * H);
+  const state = stateWith({ active: { day: SUN, in: 14 * H, since: msAt(SUN, 14 * H) } });
+  assert.deepEqual(entryProblems(state, SUN, [entry(9, 12)], now), [null]);
+  assert.deepEqual(entryProblems(state, SUN, [entry(9, 15)], now), ['overlap']);
+  assert.deepEqual(entryProblems(state, SUN, [entry(9, 12)], now, 11 * H), ['overlap'], 'after moving the start back');
+  assert.deepEqual(entryProblems(state, addDays(SUN, -1), [entry(9, 17)], now), [null], 'the day before is free');
+});
+
+test('an end before the start means the next day', () => {
+  assert.deepEqual(toEntry(22 * H, 2 * H), { in: 22 * H, out: 26 * H });
+  assert.deepEqual(toEntry(9 * H, 17 * H), { in: 9 * H, out: 17 * H });
+});
+
+test('local day and time round-trip', () => {
+  const ms = msAt(SUN, 9 * H + 5);
+  assert.equal(dayOf(ms), SUN);
+});

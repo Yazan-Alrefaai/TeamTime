@@ -1,0 +1,84 @@
+// The first screen: the person's week, their holidays and their name, with the skyline as a live preview.
+
+import { addDays, dayOf, weekRange, weekday } from './dates.js';
+import { city, onTallChange, scenery } from './city.js';
+import { festivalEditor, planEditor, weekStartField } from './editors.js';
+import { button, choice, field, h } from './ui.js';
+import { languages, t } from './words.js';
+
+/**
+ * `draft` is a new, unsaved state. `installSteps` is set in Safari, where the installed app can't see
+ * what was entered in the browser, so people need to install first.
+ */
+export function setupScreen(draft, { damaged, installSteps, begin, restore, redraw }) {
+  const today = dayOf(Date.now());
+  const skyline = h('div', { class: 'skyline' });
+
+  function drawWeek() {
+    const { from } = weekRange(today, draft.weekStart);
+    const { minutes } = draft.plans[0];
+    const days = Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((day) => {
+      const plan = minutes[weekday(day)];
+      return { day, entries: [], running: null, worked: 0, plan, off: null, target: plan, saved: 0 };
+    });
+    skyline.replaceChildren(city(days));
+  }
+  drawWeek();
+  onTallChange(drawWeek);
+
+  const name = h('input', {
+    type: 'text', id: 'name', value: draft.name, maxlength: 80, autocomplete: 'given-name', oninput: (e) => { draft.name = e.target.value; },
+  });
+
+  return [
+    h(
+      'section',
+      { class: 'clock clock-setup', 'data-on': 'false' },
+      h('div', { class: 'sky' }, scenery(), h('div', { class: 'now' }, h('h1', { class: 'state' }, t('setupTitle')), h('p', { class: 'hint' }, t('setupPicture'))), skyline),
+    ),
+    h('main', { class: 'view' }, h(
+      'form',
+      {
+        class: 'setup',
+        onsubmit: (e) => {
+          e.preventDefault();
+          begin({ ...draft, name: draft.name.trim() });
+        },
+      },
+      damaged && h('div', { class: 'notice' }, h('p', {}, t('damaged'))),
+      installSteps && h('div', { class: 'notice' }, h('p', {}, h('b', {}, t('installFirst')), ' ', t('installFirstSafari', { steps: installSteps }))),
+      choice('lang', t('language'), Object.entries(languages), draft.lang, (lang) => { draft.lang = lang; redraw(); }),
+      h(
+        'div',
+        { class: 'group' },
+        h('h2', {}, t('setupHours')),
+        planEditor(draft.plans[0].minutes, draft.weekStart, (minutes) => {
+          draft.plans[0].minutes = minutes;
+          drawWeek();
+        }),
+        weekStartField(draft.weekStart, (weekStart) => {
+          draft.weekStart = weekStart;
+          draft.plans[0].from = weekRange(today, weekStart).from;
+          redraw();
+        }),
+      ),
+      h(
+        'div',
+        { class: 'group' },
+        h('h2', {}, t('officeHolidays')),
+        h('p', { class: 'note' }, t('setupHolidays')),
+        festivalEditor(draft.festivals, today, (id, days) => {
+          if (days) draft.festivals[id] = days;
+          else delete draft.festivals[id];
+        }),
+      ),
+      field(t('nameOptional'), name),
+      h(
+        'div',
+        { class: 'buttons' },
+        h('button', { type: 'submit', class: 'btn btn-main btn-large', id: 'begin' }, t('begin')),
+        button(t('haveBackup'), restore, { id: 'restore-backup' }),
+      ),
+    )),
+  ];
+}

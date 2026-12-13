@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="shape"><rect width="512" height="512" rx="112"/></clipPath>
+    <g id="floor"><rect width="40" height="36" rx="3"/><rect x="54" width="40" height="36" rx="3"/></g>
+  </defs>
+  <g clip-path="url(#shape)">
+    <rect width="512" height="512" fill="#45d2c4"/>
+    <rect y="412" width="512" height="100" fill="#10164a"/>
+    <g fill="#3346c8">
+      <rect x="62" y="244" width="122" height="168"/>
+      <rect x="195" y="92" width="122" height="320"/>
+      <rect x="328" y="190" width="122" height="222"/>
+    </g>
+    <g fill="#10164a">
+      <use href="#floor" x="76" y="260"/>
+      <use href="#floor" x="209" y="108"/>
+      <use href="#floor" x="342" y="206"/>
+      <use href="#floor" x="342" y="260"/>
+    </g>
+    <g fill="#ffe04a">
+      <use href="#floor" x="76" y="314"/>
+      <use href="#floor" x="76" y="362"/>
+      <use href="#floor" x="209" y="162"/>
+      <use href="#floor" x="209" y="212"/>
+      <use href="#floor" x="209" y="262"/>
+      <use href="#floor" x="209" y="312"/>
+      <use href="#floor" x="209" y="362"/>
+      <use href="#floor" x="342" y="312"/>
+      <use href="#floor" x="342" y="362"/>
+    </g>
+  </g>
+</svg>

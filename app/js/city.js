@@ -1,0 +1,153 @@
+// The week as a skyline. Each day is a building, each planned hour is a floor, and every 15 minutes
+// worked lights one window. Hours over the plan are extra floors above a white roof line.
+
+import { weekday } from './dates.js';
+import { h, iconPath, svg } from './ui.js';
+import { describeDay, dayOffName, duration, t, weekdayShort } from './words.js';
+
+const WIDTH = 44;
+const EDGE = 4;
+const PANE = 7.5;
+const GAP = 2;
+const PER_FLOOR = 4;
+const MINUTES = 15;
+const ROOF = 14;
+
+// Tall windows get taller floors, so the skyline fills the panel.
+const tall = globalThis.matchMedia('(min-width: 960px) and (min-height: 820px)');
+let FLOOR;
+let PANE_HEIGHT;
+const measure = () => {
+  FLOOR = tall.matches ? 18 : 12;
+  PANE_HEIGHT = tall.matches ? 13 : 8;
+};
+measure();
+
+/** Only one skyline is on screen at a time, so a new listener replaces the last one. */
+export function onTallChange(redraw) {
+  tall.onchange = () => {
+    measure();
+    redraw();
+  };
+}
+
+const rect = (x, y, width, height, cls) => svg('rect', { x, y, width, height, class: cls });
+
+/** A block of floors standing on `ground`, holding `planned` minutes of windows with `lit` minutes on. */
+function block(ground, planned, lit, running) {
+  const panes = Math.ceil(planned / MINUTES);
+  const fullFloors = Math.floor(panes / PER_FLOOR);
+  const rest = panes % PER_FLOOR;
+  const height = fullFloors * FLOOR + (fullFloors ? 3 : 0);
+  const parts = [];
+  if (fullFloors) parts.push(rect(0, ground - height, WIDTH, height, 'tower'), rect(WIDTH - 3, ground - height, 3, height, 'shade'));
+  // An unfinished hour is a narrower top floor.
+  const restWidth = EDGE * 2 + rest * PANE + (rest - 1) * GAP;
+  if (rest) parts.push(rect(0, ground - fullFloors * FLOOR - FLOOR - 3, restWidth, FLOOR + 3, 'tower'));
+
+  for (let i = 0; i < panes; i += 1) {
+    const x = EDGE + (i % PER_FLOOR) * (PANE + GAP);
+    const y = ground - Math.floor(i / PER_FLOOR) * FLOOR - PANE_HEIGHT - 2;
+    const share = Math.min(1, Math.max(0, lit / MINUTES - i));
+    parts.push(rect(x, y, PANE, PANE_HEIGHT, 'pane'));
+    if (running && i === Math.floor(lit / MINUTES)) parts.push(rect(x, y, PANE, PANE_HEIGHT, 'lit pulse'));
+    else if (share > 0) parts.push(rect(x, y + PANE_HEIGHT * (1 - share), PANE, PANE_HEIGHT * share, 'lit'));
+  }
+  const top = ground - (rest ? (fullFloors + 1) * FLOOR + 3 : height);
+  return { parts, top, flat: !rest };
+}
+
+const ROOFS = [
+  (y) => [rect(26, y - 9, 12, 7, 'tower'), rect(28, y - 2, 2, 2, 'tower'), rect(34, y - 2, 2, 2, 'tower')],
+  (y) => [rect(34, y - 13, 1.6, 13, 'tower'), rect(30.5, y - 11, 8.6, 1.4, 'tower'), rect(32, y - 8, 5.6, 1.4, 'tower')],
+  (y) => [rect(24, y - 6, 13, 6, 'tower')],
+];
+
+function building(d) {
+  const planned = d.off ? 0 : d.plan;
+  const extra = Math.max(0, d.worked - planned);
+  // While the clock runs, the window being worked on now needs a place, even on the hour.
+  const extraRoom = extra && d.running ? extra + 1 : extra;
+  const height = (minutes) => (minutes ? Math.ceil(minutes / 60) * FLOOR + 3 : 0);
+  const ground = ROOF + height(planned) + height(extraRoom) + 3;
+
+  const base = planned
+    ? block(ground, planned, Math.min(d.worked, planned), d.running && d.worked < planned)
+    : { parts: [], top: ground, flat: true };
+  let top = base;
+  const parts = [...base.parts];
+  if (extraRoom || (d.running && !planned)) {
+    const line = base.top - 2;
+    top = block(line, Math.max(extraRoom, 1), extra, d.running);
+    parts.push(...top.parts, rect(0, line, WIDTH, 2, 'roofline'));
+  }
+  if (top.flat) parts.push(...ROOFS[weekday(d.day) % ROOFS.length](top.top));
+  return svg('svg', { viewBox: `0 0 ${WIDTH} ${ground}`, 'aria-hidden': 'true' }, parts);
+}
+
+function park(off) {
+  const tree = (x, r, ground) => [
+    rect(x - 1.2, ground - r, 2.4, r, 'tree'),
+    svg('circle', { cx: x, cy: ground - r * 1.9, r, class: 'tree' }),
+  ];
+  return svg(
+    'svg',
+    { viewBox: `0 0 ${WIDTH} 56`, 'aria-hidden': 'true' },
+    tree(14, 9.5, 56),
+    tree(32, 7, 56),
+    off && svg('path', { d: iconPath(off.kind), class: 'sign', transform: 'translate(13 0) scale(.75)' }),
+  );
+}
+
+/** `onpick` makes each day a button. Without it the skyline is only a picture. */
+export function city(days, { today, onpick } = {}) {
+  return h('div', { class: 'city', role: 'group', 'aria-label': t('yourWeek') }, days.map((d) => {
+    const empty = !d.worked && !d.running && (d.off || !d.plan);
+    const waiting = !d.off && d.plan > 0 && !d.target;
+    const tip = d.off && !d.worked ? dayOffName(d.off) : `${duration(d.worked)} ${d.target ? t('of', { h: duration(d.target) }) : ''}`;
+    const inside = [
+      empty ? park(d.off) : building(d),
+      h('span', { class: 'lot-day', 'aria-hidden': 'true' }, h('span', {}, weekdayShort(d.day))),
+      onpick && h('span', { class: 'tip', 'aria-hidden': 'true' }, tip),
+    ];
+    const props = { class: 'lot', 'data-today': d.day === today, 'data-waiting': waiting };
+    return onpick
+      ? h('button', { ...props, type: 'button', id: `lot-${d.day}`, 'aria-label': describeDay(d), onclick: () => onpick(d.day) }, inside)
+      : h('div', props, inside);
+  }));
+}
+
+const rand = (seed) => {
+  let x = seed;
+  return () => {
+    x = (x * 16807) % 2147483647;
+    return x / 2147483647;
+  };
+};
+
+/** Moon, sun, stars, clouds and far-off buildings behind the skyline. */
+export function scenery() {
+  const next = rand(11);
+  const stars = Array.from({ length: 26 }, () => svg('circle', { cx: next() * 400, cy: next() * 230, r: 0.7 + next() * 1.1 }));
+  let x = 0;
+  let far = 'M0 120';
+  while (x < 1200) {
+    const width = 18 + next() * 34;
+    const top = 30 + next() * 62;
+    far += `V${top.toFixed(0)}h${width.toFixed(0)}`;
+    x += width;
+  }
+  const cloud = (cx, cy, size) => svg('path', {
+    transform: `translate(${cx} ${cy}) scale(${size})`,
+    d: 'M0 20a10 10 0 0 1 4-19 15 15 0 0 1 28-3 12 12 0 0 1 21 5 9 9 0 0 1 1 17z',
+  });
+  return h(
+    'div',
+    { class: 'scenery', 'aria-hidden': 'true' },
+    svg('svg', { class: 'stars', viewBox: '0 0 400 300', preserveAspectRatio: 'xMidYMin slice' }, stars),
+    svg('svg', { class: 'clouds', viewBox: '0 0 400 300', preserveAspectRatio: 'xMaxYMin slice' }, cloud(250, 150, 1), cloud(318, 196, 0.7)),
+    h('span', { class: 'moon' }),
+    h('span', { class: 'sun' }),
+    svg('svg', { class: 'far', viewBox: '0 0 1200 120', preserveAspectRatio: 'xMinYMax slice' }, svg('path', { d: `${far}V120z` })),
+  );
+}

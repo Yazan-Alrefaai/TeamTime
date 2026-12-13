@@ -1,0 +1,171 @@
+# TeamTime
+
+Press **Start work** when you arrive and **Stop work** when you leave. TeamTime adds up your hours for the week and the month. It knows how many hours you plan for each day, your vacations and the holidays your office takes.
+
+Each person installs their own copy. Your hours stay on your computer and are never sent to anyone.
+
+![TeamTime on a laptop: the clock on the left, the week on the right](docs/week.png)
+
+**[Open TeamTime](https://yazan-alrefaai.github.io/TeamTime/)** · [بالعربية](#بالعربية)
+
+## Install TeamTime
+
+TeamTime is a web app: you install it from your browser in a few seconds. After that it works like any other app:
+
+- it opens in its own window, from the Start menu, the taskbar or the Dock
+- it works without internet
+- it updates itself
+
+There is no installer file to download, so Windows and macOS don't show "unknown developer" warnings.
+
+The TeamTime link is **https://yazan-alrefaai.github.io/TeamTime/**.
+
+### Windows or Mac: Microsoft Edge or Google Chrome (recommended)
+
+1. Open the TeamTime link in Edge or Chrome.
+2. Click **Install** on the TeamTime page, or the install icon at the right end of the address bar.
+3. Keep TeamTime where you can find it:
+   - **Windows:** while TeamTime is open, right-click its icon in the taskbar and choose **Pin to taskbar**.
+   - **Mac:** while TeamTime is open, right-click its icon in the Dock and choose **Options > Keep in Dock**.
+
+### Mac: Safari
+
+You need macOS Sonoma (14) or later.
+
+1. Open the TeamTime link in Safari.
+2. Choose **File > Add to Dock**, then click **Add**.
+3. Open TeamTime from the Dock and set it up there.
+
+Install first, then set up. The Dock app shares nothing with Safari, so anything you entered in a Safari tab won't be there. If that already happened, save a backup in the Safari tab and restore it in the Dock app.
+
+Don't use TeamTime in an ordinary Safari tab. If you use Safari for 7 days without opening TeamTime, for example during a holiday, Safari can delete everything TeamTime saved.
+
+TeamTime has been tested in Edge and Chrome on Windows. It should work on a Mac and in Safari, but it hasn't been tested there yet.
+
+### Firefox
+
+TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrome.
+
+### Start TeamTime when you turn on your computer (optional)
+
+- **Edge:** go to `edge://apps`, click **⋯** on TeamTime and turn on **Auto-start on device login**.
+- **Chrome:** go to `chrome://apps`, right-click TeamTime and choose **Start app when you sign in**. If your Chrome doesn't have this, use one of the ways below.
+- **Windows, any browser:** press **Windows + R**, type `shell:startup` and press **Enter**. Copy the TeamTime shortcut into the folder that opens. To find the shortcut, right-click TeamTime in the Start menu and choose **More > Open file location**.
+- **Mac, any browser:** open **System Settings > General > Login Items** and add TeamTime with the **+** button. It's in the **Applications** folder in your home folder (for Chrome and Edge, inside **Chrome Apps** or **Edge Apps**).
+
+## Using TeamTime
+
+- **Start work / Stop work** is the big button. You can close TeamTime while you work: the clock keeps counting.
+- **Week** shows each day's hours next to its plan. **Month** shows the whole month, with a total for each week.
+- **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick).
+- **Forgot to stop?** When the clock has run for 12 hours, or 3 hours past the day's plan if that's later, TeamTime asks what time you left. It can suggest the time TeamTime was last open.
+- **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your own vacations there too. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
+- **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals.
+- **Language:** English or Arabic, in Settings.
+
+Eid dates come from the Umm al-Qura calendar. The announced date can be a day earlier or later. When it is, move the holiday in **Days off**.
+
+![The month page: hours for each day and a total for each week](docs/month.png)
+
+## How hours are counted
+
+- Time is counted in whole minutes.
+- Work that goes past midnight counts for the day you started.
+- Each weekday has planned hours, for example 10 hours on Sunday and 5 on Saturday. A day off removes that day's planned hours, so a week with a holiday needs fewer hours.
+- **Ahead of plan** and **behind plan** compare your hours with the plan for the days that are over. Today only counts once you've worked more than today's plan, so you're never "behind" just because the day isn't over yet.
+- If you change your planned hours, the change starts at the beginning of this week. Earlier weeks keep the old plan.
+
+## Your hours stay on your computer
+
+- TeamTime saves everything in your browser, on your computer. There are no accounts, and nothing is sent to your team lead or anyone else. TeamTime only downloads the app itself and the team settings.
+- Nothing syncs between computers or browsers. Use TeamTime on one computer, in one browser.
+- **Save a backup** (**Settings > Save backup**) every few weeks. Always save one before you change computers or browsers, or clear your browser's data, because clearing it deletes TeamTime's hours too. TeamTime reminds you when your last backup is more than 30 days old.
+- **To move to another computer:** save a backup on the old one, install TeamTime on the new one, then choose **Restore backup**. It's on the first screen and in Settings.
+
+## For the team lead
+
+### Publish TeamTime on GitHub (once)
+
+1. On GitHub, create a new **public** repository named `TeamTime`.
+   GitHub Pages is free for public repositories. Only the app is public. Nobody's hours are ever in the repository.
+2. Upload the files. On the new repository's page, click **uploading an existing file**. Open the TeamTime folder on your computer, select everything *inside* it, including the `.github` folder, and drag it onto the page. Then click **Commit changes**.
+   - Don't drag the TeamTime folder itself, or nothing will run.
+   - On a Mac, press **Cmd + Shift + .** in Finder to show the `.github` folder.
+   - If you use Git, you can push the folder instead.
+3. In the repository, open **Settings > Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+4. Open the **Actions** tab. The first **Test and publish** run probably failed, because Pages wasn't on yet when you uploaded. If so, click **Test and publish**, then **Run workflow**. When it shows a green check mark, TeamTime is online at `https://<your-github-name>.github.io/TeamTime/`.
+5. Send that link to your team.
+
+Every change to the `main` branch is tested, then published the same way. Copies of TeamTime that are already installed update themselves: people see **A new version is ready** with a **Reload** button.
+
+### Change the team settings: `app/team.json`
+
+```json
+{
+  "weekStartsOn": "sunday",
+  "hoursPerDay": {
+    "sunday": 10, "monday": 7, "tuesday": 6, "wednesday": 6,
+    "thursday": 6, "friday": 0, "saturday": 5
+  },
+  "festivals": {
+    "new-year": 1, "eid-al-fitr": 3, "mothers-day": 1, "easter-western": 1,
+    "easter-orthodox": 1, "labour-day": 1, "eid-al-adha": 4,
+    "islamic-new-year": 1, "prophets-birthday": 1, "christmas": 1
+  },
+  "holidays": []
+}
+```
+
+| Setting | What it does |
+|---|---|
+| `weekStartsOn` | The first day of the week: `"sunday"`, `"monday"`, and so on. |
+| `hoursPerDay` | The planned hours for each weekday, from 0 to 24, in steps of 0.25 (15 minutes). |
+| `festivals` | The festivals your office takes off, and how many days each. Remove a line to work through that festival. |
+| `holidays` | Other days off for everyone, such as national days or days the office is closed. |
+
+`weekStartsOn`, `hoursPerDay` and `festivals` only set the starting choices when someone sets up TeamTime. After that, each person changes their own in Settings, and your later changes don't affect them. `holidays` apply to everyone, and each person can still move or skip one in **Days off**.
+
+Festival names for `festivals`: `new-year`, `eid-al-fitr`, `nowruz`, `mothers-day`, `easter-western`, `easter-orthodox`, `labour-day`, `eid-al-adha`, `islamic-new-year`, `prophets-birthday`, `christmas`.
+
+National days aren't included. Add them to `holidays`:
+
+```json
+"holidays": [
+  { "name": "Independence Day", "everyYear": "04-17" },
+  { "name": "Office closed", "from": "2027-08-02", "to": "2027-08-04" }
+]
+```
+
+`everyYear` takes a month and a day, and `"days": 2` makes it longer than one day. `from` and `to` are for dates that happen once. For a single day, leave out `to`.
+
+**To edit it on github.com:** open `app/team.json`, click the pencil icon, make your change and click **Commit changes**. The tests check the file first. If there's a mistake, the **Actions** tab shows a red ✗ with the problem, and nothing is published until you fix it. People get the new settings the next time they open TeamTime with internet.
+
+## Development
+
+TeamTime is plain HTML, CSS and JavaScript, with no packages to install. You need [Node.js](https://nodejs.org/) 22 or later.
+
+| Command | What it does |
+|---|---|
+| `npm start` | Runs the app from `app/` at http://localhost:4173. There's no offline copy, so changes show at once. |
+| `npm test` | Runs the tests. |
+| `npm run build` | Builds the published version into `dist/`. |
+| `npm run preview` | Builds, then serves `dist/` at http://localhost:4174/TeamTime/, the way GitHub Pages does. |
+
+- `app/js/hours.js` counts the hours. `app/js/daysoff.js` works out festivals and days off. `app/js/xlsx.js` writes the Excel file. `app/js/strings.js` has all the English and Arabic text.
+- `scripts/build.mjs` gives each build a version number and a checksum for every file. The app keeps a full copy for offline use, and switches to a new version only after all of it has downloaded and matched its checksums.
+
+## بالعربية
+
+يحسب **TeamTime** ساعات دوامك: اضغط «ابدأ الدوام» عندما تصل و«أنهِ الدوام» عندما تغادر، فيجمع ساعات الأسبوع والشهر، ويحسب العطل والأعياد وإجازاتك.
+
+![TeamTime بالعربية](docs/week-ar.png)
+
+**التثبيت على ويندوز أو ماك مع Edge أو Chrome (الطريقة المفضّلة):**
+
+1. افتح رابط TeamTime: https://yazan-alrefaai.github.io/TeamTime/
+2. اضغط «تثبيت» في الصفحة، أو أيقونة التثبيت في آخر شريط العنوان.
+3. ثبّت أيقونته في شريط المهام على ويندوز، أو في الـDock على ماك.
+
+**على ماك مع Safari:** تحتاج macOS Sonoma أو أحدث. اختر File > Add to Dock، ثم افتح TeamTime من الـDock وأكمل الإعداد هناك. لا تستخدمه في تبويب Safari عادي: إذا استخدمت Safari سبعة أيام دون أن تفتح TeamTime، فقد يحذف Safari كل ما حفظه.
+
+**بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة».

@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { FESTIVALS } from '../app/js/daysoff.js';
+import { STRINGS } from '../app/js/strings.js';
+import { countDays, dateRange, duration, fullDay, setLanguage, standing, timeOfDay } from '../app/js/words.js';
+
+const placeholders = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
+
+test('English and Arabic have the same texts and placeholders', () => {
+  assert.deepEqual(Object.keys(STRINGS.ar).sort(), Object.keys(STRINGS.en).sort());
+  for (const [key, text] of Object.entries(STRINGS.en)) {
+    if (typeof text !== 'string') continue;
+    assert.deepEqual(placeholders(STRINGS.ar[key]), placeholders(text), key);
+  }
+});
+
+test('every festival has a name in both languages', () => {
+  const ids = FESTIVALS.map((f) => f.id).sort();
+  assert.deepEqual(Object.keys(STRINGS.en.festivals).sort(), ids);
+  assert.deepEqual(Object.keys(STRINGS.ar.festivals).sort(), ids);
+});
+
+const plain = (text) => text.replace(/[   ]/g, ' ').replace(/[‎‏]/g, '');
+
+test('English texts', () => {
+  setLanguage('en', 'en-GB');
+  assert.equal(plain(duration(610)), '10h 10m');
+  assert.equal(plain(duration(600)), '10h');
+  assert.equal(plain(duration(45)), '45m');
+  assert.equal(plain(duration(0)), '0h');
+  assert.equal(timeOfDay(9 * 60 + 5), '09:05');
+  assert.equal(timeOfDay(25 * 60), '01:00');
+  assert.equal(timeOfDay(0), '00:00');
+  assert.equal(plain(dateRange('2026-12-06', '2026-12-12', 2026)), '6 – 12 December');
+  assert.equal(dateRange('2027-01-01', '2027-01-01', 2026), '1 January 2027');
+  assert.equal(countDays(1), '1 day');
+  assert.equal(plain(standing({ balance: -90 }, false)), '1h 30m behind plan');
+  assert.equal(plain(standing({ balance: 60 }, true)), '1h over plan');
+});
+
+test('times follow a device set to 12 hours', () => {
+  setLanguage('en', 'en-US');
+  assert.equal(plain(timeOfDay(17 * 60 + 40)), '5:40 PM');
+  assert.equal(plain(timeOfDay(0)), '12:00 AM');
+});
+
+test('Arabic texts use Latin digits and Levantine month names', () => {
+  setLanguage('ar', 'en-GB');
+  assert.equal(plain(duration(610)), '10 س 10 د');
+  assert.match(plain(fullDay('2026-12-10')), /الخميس.*10 كانون الأول/);
+  assert.equal(countDays(2), 'يومين');
+  assert.equal(countDays(3), '3 أيام');
+  assert.equal(countDays(11), '11 يومًا');
+});

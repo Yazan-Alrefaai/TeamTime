@@ -1,0 +1,16 @@
+{
+  "name": "teamtime",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal work-hours clock for the team",
+  "scripts": {
+    "start": "node scripts/serve.mjs app",
+    "test": "node --test",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node scripts/serve.mjs dist /TeamTime/ 4174"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
