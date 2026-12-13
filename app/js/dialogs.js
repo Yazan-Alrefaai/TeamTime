@@ -291,7 +291,11 @@ export function openRules(app, team) {
     submitLabel: t('useRules'),
     submit: () => {
       const ok = app.update((s) => applyRules(s, team, dayOf(Date.now())));
-      if (ok) toast(t('rulesUsed'));
+      if (ok) {
+        // Settings doesn't redraw on its own while it's open, and it has to show the new rules.
+        app.go({});
+        toast(t('rulesUsed'));
+      }
       return ok;
     },
   });

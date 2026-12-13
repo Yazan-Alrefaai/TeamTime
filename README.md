@@ -105,7 +105,7 @@ One person sets up TeamTime with the company's rules, opens **Settings > Share y
 - **Someone new** who opens the link starts setup with the rules filled in: planned hours, the day the week starts, vacation days, free hours, festivals, and the holidays added in **Days off**. They can still change anything.
 - **Someone who already uses TeamTime** sees the rules first and chooses **Use these rules**. Their hours, vacations and sick days stay as they are, and the new planned hours start this week.
 - The link has no names, hours, vacations or sick days in it. The rules are in the part after `#`, which browsers never send to a server.
-- With Safari on a Mac, links open in Safari rather than in the Dock app, so enter the rules by hand there.
+- Open the link in the browser where you use TeamTime. Links from email and chats open in your default browser, so if TeamTime is in another one, copy the link there. With Safari on a Mac, links open in Safari rather than in the Dock app, so enter the rules by hand there.
 
 ### Your own copy of TeamTime
 

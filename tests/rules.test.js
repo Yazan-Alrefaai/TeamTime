@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyRules, holidayEntries, rulesInLink, rulesLink, rulesOf, usesRules } from '../app/js/rules.js';
+import { planOn } from '../app/js/hours.js';
+import { applyRules, holidayEntries, readRules, rulesInLink, rulesLink, rulesOf, usesRules } from '../app/js/rules.js';
 import { cleanState, newState } from '../app/js/store.js';
 
 const H = 60;
@@ -59,6 +60,8 @@ test('links without rules, and links whose rules can’t be read', () => {
   assert.throws(() => rulesInLink(hashOf(newState(TEAM, TODAY)).slice(0, 60)));
   assert.throws(() => rulesInLink('#rules=bm90IGpzb24'), SyntaxError);
   assert.throws(() => rulesInLink(new URL(rulesLink({ hoursPerDay: { sunday: 30 } }, BASE)).hash), /hoursPerDay/);
+  const flood = Array.from({ length: 101 }, (_, i) => ({ name: `Day ${i}`, from: '2027-03-01' }));
+  assert.throws(() => readRules({ holidays: flood }), /100 holidays/);
 });
 
 test('a link’s holidays become the person’s own, without ones already over or already there', () => {
@@ -71,9 +74,10 @@ test('a link’s holidays become the person’s own, without ones already over o
       { name: 'Long gone', from: '2026-01-04', to: '2026-01-04' },
     ],
   };
+  // Yearly ones start at their next date: this year's 25 May is over, and 2028 is the next leap year.
   assert.deepEqual(holidayEntries(team, TODAY).map(({ id, ...rest }) => rest), [
-    { name: 'Independence Day', kind: 'holiday', from: '2026-05-25', to: '2026-05-25', yearly: true },
-    { name: 'Leap day', kind: 'holiday', from: '2024-02-29', to: '2024-02-29', yearly: true },
+    { name: 'Independence Day', kind: 'holiday', from: '2027-05-25', to: '2027-05-25', yearly: true },
+    { name: 'Leap day', kind: 'holiday', from: '2028-02-29', to: '2028-02-29', yearly: true },
     { name: 'Office closed', kind: 'holiday', from: '2027-01-04', to: '2027-01-06', yearly: false },
   ]);
   const mine = [
@@ -109,6 +113,22 @@ test('using a link’s rules changes the rules from this week and keeps everythi
   const again = structuredClone(state);
   applyRules(again, team, TODAY);
   assert.deepEqual(again, state);
+});
+
+test('a link with another week start leaves days already worked on their old plan', () => {
+  // Sunday-start week, Friday off. The link starts weeks on Monday and works Monday to Friday.
+  const state = cleanState(newState(TEAM, '2026-11-29'));
+  const team = { ...TEAM, weekStart: 1, minutes: [0, 480, 480, 480, 480, 480, 0] };
+  applyRules(state, team, TODAY);
+  assert.equal(state.weekStart, 1);
+  assert.deepEqual(state.plans.map((p) => p.from), ['2026-11-29', '2026-12-13']);
+  assert.equal(planOn(state.plans, '2026-12-11'), 0);
+  assert.equal(planOn(state.plans, '2026-12-18'), 480);
+});
+
+test('a holiday from a link that is on right now still counts this year', () => {
+  const team = { ...TEAM, holidays: [{ name: 'Office break', everyYear: '12-10', days: 7 }] };
+  assert.deepEqual(holidayEntries(team, TODAY).map((d) => [d.from, d.to]), [['2026-12-10', '2026-12-16']]);
 });
 
 test('a new person set up from a link starts with valid data', () => {

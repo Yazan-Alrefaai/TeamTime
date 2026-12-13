@@ -8,6 +8,8 @@ import { readTeam, WEEKDAYS } from './team.js';
 import { t } from './words.js';
 
 const PREFIX = '#rules=';
+// More than any company has, and few enough that a made-up link can't flood someone's days off.
+const MAX_HOLIDAYS = 100;
 
 /** A person's rules, in the same shape as team.json. Their holidays go too, but not ones already over. */
 export function rulesOf(state, today) {
@@ -41,6 +43,7 @@ export const rulesLink = (raw, base) => `${base}${PREFIX}${toBase64Url(JSON.stri
 
 /** Rules checked the same way as team.json. Throws if anything in them is wrong. */
 export function readRules(raw) {
+  if (Array.isArray(raw?.holidays) && raw.holidays.length > MAX_HOLIDAYS) throw new Error(`More than ${MAX_HOLIDAYS} holidays.`);
   const { team, problems } = readTeam(raw);
   if (problems.length) throw new Error(problems.join(' '));
   return { raw, team };
@@ -58,7 +61,7 @@ const sameDays = (a, b) => a.kind === 'holiday' && a.yearly === b.yearly && (a.y
 
 /**
  * The rules' holidays as the person's own days off, leaving out any already over and any the person
- * already has on the same days. A yearly one starts this year.
+ * already has on the same days. A yearly one starts at its next date, so past months stay as they were.
  */
 export function holidayEntries(team, today, existing = []) {
   const entries = [];
@@ -66,10 +69,11 @@ export function holidayEntries(team, today, existing = []) {
     let entry;
     if (holiday.everyYear) {
       let year = yearOf(today);
-      // 29 February has to start in a leap year.
-      while (!isDay(`${year}-${holiday.everyYear}`)) year -= 1;
+      // Next year if this year's has ended, and the next leap year for 29 February.
+      const end = (y) => addDays(`${y}-${holiday.everyYear}`, holiday.days - 1);
+      while (!isDay(`${year}-${holiday.everyYear}`) || end(year) < today) year += 1;
       const from = `${year}-${holiday.everyYear}`;
-      entry = { name: holiday.name, kind: 'holiday', from, to: addDays(from, holiday.days - 1), yearly: true };
+      entry = { name: holiday.name, kind: 'holiday', from, to: end(year), yearly: true };
     } else if (holiday.to >= today) {
       entry = { name: holiday.name, kind: 'holiday', from: holiday.from, to: holiday.to, yearly: false };
     } else continue;
@@ -97,10 +101,13 @@ export function usesRules(state, team, today) {
  * this week on. Hours, vacations, sick days and the person's other holidays stay as they are.
  */
 export function applyRules(state, team, today) {
-  state.weekStart = team.weekStart;
   if (!samePlan(state.plans.at(-1).minutes, team.minutes)) {
-    state.plans = changePlan(state.plans, weekRange(today, team.weekStart).from, [...team.minutes]);
+    // This week by both the old and the new week start, so no day already worked gets a new plan.
+    const old = weekRange(today, state.weekStart).from;
+    const fresh = weekRange(today, team.weekStart).from;
+    state.plans = changePlan(state.plans, old > fresh ? old : fresh, [...team.minutes]);
   }
+  state.weekStart = team.weekStart;
   state.vacationDays = team.vacationDays;
   state.freeMinutes = team.freeMinutes;
   state.festivals = { ...team.festivals };
