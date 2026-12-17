@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays, dayOf, fullYear, isDay, monthRange, msAt, weekRange, weekday } from '../app/js/dates.js';
 import {
-  changePlan, daysIn, entryProblems, finish, likelyEnd, looksForgotten, planOn, sumUp, toEntry,
+  averageDay, changePlan, dayBalance, daysIn, entryProblems, finish, likelyEnd, looksForgotten, planOn, stillToWork, sumUp,
+  toEntry, usualStart,
 } from '../app/js/hours.js';
 import { newState } from '../app/js/store.js';
 
@@ -182,4 +183,49 @@ test('an end before the start means the next day', () => {
 test('local day and time round-trip', () => {
   const ms = msAt(SUN, 9 * H + 5);
   assert.equal(dayOf(ms), SUN);
+});
+
+test('a day can be over or under its plan once it’s over, and only over before that', () => {
+  const d = (worked, target, date) => ({ day: date, worked, target });
+  assert.equal(dayBalance(d(7 * H, 8 * H, day(1)), day(2)), -H);
+  assert.equal(dayBalance(d(9 * H, 8 * H, day(1)), day(2)), H);
+  assert.equal(dayBalance(d(7 * H, 8 * H, day(2)), day(2)), 0, 'today isn’t over');
+  assert.equal(dayBalance(d(9 * H, 8 * H, day(2)), day(2)), H);
+  assert.equal(dayBalance(d(0, 8 * H, day(3)), day(2)), 0);
+});
+
+test('what is left of a period is spread over the workdays that are left, today included', () => {
+  // Wednesday noon: 10h, 7h and 3h done, then 6h on Wednesday and Thursday and 5h on Saturday.
+  const state = stateWith({ days: { [day(0)]: [entry(8, 18)], [day(1)]: [entry(9, 16)], [day(2)]: [entry(9, 12)] } });
+  const now = msAt(day(3), 12 * H);
+  assert.deepEqual(stillToWork(week(state, now), day(3)), { left: 20 * H, workdays: 3, perDay: 400 });
+
+  state.marks = { [day(4)]: 'sick' };
+  assert.deepEqual(stillToWork(week(state, now), day(3)), { left: 14 * H, workdays: 2, perDay: 7 * H }, 'without a day off');
+
+  state.days[day(3)] = [entry(8, 12), entry(13, 15)];
+  assert.deepEqual(stillToWork(week(state, now), day(3)), { left: 8 * H, workdays: 1, perDay: 8 * H }, 'today’s plan is done');
+});
+
+test('nothing is left once the plan is reached, or when no workday is left', () => {
+  const ahead = stateWith({ days: { [day(0)]: [entry(0, 24)], [day(1)]: [entry(0, 20)] } });
+  assert.equal(stillToWork(week(ahead, msAt(day(2), 0)), day(2)).left, 0);
+  const behind = stillToWork(week(stateWith({ days: { [day(0)]: [entry(8, 18)] } }), msAt(day(7), 0)), day(7));
+  assert.deepEqual(behind, { left: 30 * H, workdays: 0, perDay: 0 });
+});
+
+test('the average day only counts days with hours', () => {
+  const state = stateWith({ days: { [day(0)]: [entry(8, 18)], [day(1)]: [entry(9, 13), entry(14, 17)] } });
+  assert.deepEqual(averageDay(week(state, msAt(day(8), 0))), { days: 2, minutes: 510 });
+  assert.deepEqual(averageDay(week(stateWith(), msAt(day(8), 0))), { days: 0, minutes: 0 });
+});
+
+test('the usual start is the middle of the last ten, to five minutes, once there are three', () => {
+  const starting = (...minutes) => stateWith({ days: Object.fromEntries(minutes.map((start, i) => [day(i), [{ in: start, out: start + H }]])) });
+  assert.equal(usualStart(starting(9 * H, 9 * H)), null);
+  // One late morning doesn't move it.
+  assert.equal(usualStart(starting(543, 13 * H, 541)), 545);
+  // Someone who used to start at 7 and has started at 9 for ten days usually starts at 9.
+  assert.equal(usualStart(starting(...Array(20).fill(7 * H), ...Array(10).fill(9 * H))), 9 * H);
+  assert.equal(usualStart(starting(8 * H, 9 * H, 10 * H, 11 * H), day(3)), 9 * H, 'not from the day that is being corrected');
 });

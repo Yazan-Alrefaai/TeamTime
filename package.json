@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs app",
     "test": "node --test",
+    "test:browser": "node --test \"tests/browser/*.spec.js\"",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/build.mjs && node scripts/serve.mjs dist /TeamTime/ 4174"
   },

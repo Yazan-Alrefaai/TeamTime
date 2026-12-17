@@ -41,29 +41,60 @@ export function daysIn(state, team, from, to, now) {
   });
 }
 
-/**
- * Totals for a list of days. `balance` is how far ahead (+) or behind (-) the plan the person is:
- * finished days count in full, while today and later only count once they go over.
- */
+/** How far over (+) or under (-) its plan a day is. Today and later days only count once they go over. */
+export function dayBalance(d, today) {
+  const difference = d.worked - d.target;
+  return d.day < today ? difference : Math.max(0, difference);
+}
+
+/** Totals for a list of days. `balance` is how far ahead (+) or behind (-) the plan the person is. */
 export function sumUp(days, today) {
   const total = { worked: 0, target: 0, saved: 0, balance: 0 };
   for (const d of days) {
-    const difference = d.worked - d.target;
     total.worked += d.worked;
     total.target += d.target;
     total.saved += d.saved;
-    total.balance += d.day < today ? difference : Math.max(0, difference);
+    total.balance += dayBalance(d, today);
   }
   return total;
 }
 
+/** What is missing to finish the plan for these days, and the workdays left to do it. Today is one until its hours are done. */
+export function stillToWork(days, today) {
+  const { worked, target } = sumUp(days, today);
+  const left = Math.max(0, target - worked);
+  const workdays = days.filter((d) => d.day >= today && d.worked < d.target).length;
+  return { left, workdays, perDay: workdays ? Math.round(left / workdays) : 0 };
+}
+
+/** The average length of the days that have hours, and how many there are. */
+export function averageDay(days) {
+  const worked = days.filter((d) => d.worked > 0);
+  const sum = worked.reduce((minutes, d) => minutes + d.worked, 0);
+  return { days: worked.length, minutes: worked.length ? Math.round(sum / worked.length) : 0 };
+}
+
 /**
- * Vacation days used in a calendar year: days that end up as the person's vacation and would have been
- * workdays. A vacation over a festival, a sick day or a day with no planned hours costs nothing.
+ * When the person usually starts, in minutes after midnight: the middle of their last ten starts, to the nearest
+ * five minutes. Null with fewer than three days to go by. `except` leaves out the day being asked about.
  */
-export function vacationDaysUsed(state, team, year) {
+export function usualStart(state, except) {
+  const starts = Object.keys(state.days)
+    .filter((day) => day !== except && state.days[day].length)
+    .sort()
+    .slice(-10)
+    .map((day) => state.days[day][0].in)
+    .sort((a, b) => a - b);
+  return starts.length < 3 ? null : Math.round(starts[Math.floor(starts.length / 2)] / 5) * 5;
+}
+
+/**
+ * Vacation days used in a calendar year, up to a day or to its end: days that end up as the person's vacation and
+ * would have been workdays. A vacation over a festival, a sick day or a day with no planned hours costs nothing.
+ */
+export function vacationDaysUsed(state, team, year, until = makeDay(year, 12, 31)) {
   let used = 0;
-  for (const [day, off] of daysOffByDay(state, team, makeDay(year, 1, 1), makeDay(year, 12, 31))) {
+  for (const [day, off] of daysOffByDay(state, team, makeDay(year, 1, 1), until)) {
     if (off.kind === 'vacation' && planOn(state.plans, day) > 0) used += 1;
   }
   return used;

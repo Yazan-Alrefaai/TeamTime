@@ -33,7 +33,9 @@ export function setLanguage(next, device = 'en-GB') {
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 
 export const t = (key, values = {}) => fill(STRINGS[lang][key], values);
-export const countDays = (n) => fill(STRINGS[lang].days[format.plural.select(n)] ?? STRINGS[lang].days.other, { n });
+const count = (forms, n) => fill(forms[format.plural.select(n)] ?? forms.other, { n });
+export const countDays = (n) => count(STRINGS[lang].days, n);
+export const countWorkdays = (n) => count(STRINGS[lang].workdays, n);
 
 export const listOf = (items) => format.list.format(items);
 export const weekdayName = (day) => format.weekday.format(utcDate(day));
@@ -65,11 +67,13 @@ export const hoursMinutes = (minutes) => `${Math.floor(minutes / 60)}:${String(m
 export const festivalName = (id) => STRINGS[lang].festivals[id];
 export const dayOffName = (off) => (off.festival ? festivalName(off.festival) : off.name || t(off.kind));
 
-/** A whole day in one sentence, for screen readers and tooltips. */
-export function describeDay(d) {
+/** A whole day in one sentence, for screen readers. */
+export function describeDay(d, today) {
   const day = fullDay(d.day);
   if (d.off && !d.worked) return t('dayOffLabel', { day, name: dayOffName(d.off) });
+  if (d.target && d.day > today) return t('dayPlanned', { day, h: duration(d.target) });
   if (d.target) return t('dayWorked', { day, h: duration(d.worked), target: duration(d.target) });
+  if (d.plan && !d.off && !d.worked) return t('dayBefore', { day });
   return d.worked ? t('dayExtra', { day, h: duration(d.worked) }) : t('dayFree', { day });
 }
 

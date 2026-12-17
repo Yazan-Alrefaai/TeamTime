@@ -29,6 +29,7 @@ function star(cx, cy, r) {
 const LINES = {
   week: 'M3 21h18M5 21V11h4v10M9 21V4h6v17M15 21v-7h4v7',
   month: 'M4 6h16v14H4zM4 11h16M8 3v5M16 3v5',
+  daysOff: 'M12 3v2M3 13a9 8.5 0 0 1 18 0zM12 13v5.2a2.3 2.3 0 0 0 4.6 0',
   settings: 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5v6M8 13v6',
   previous: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
@@ -118,14 +119,54 @@ export function hideToast() {
 }
 
 export function toast(message, action, { stay = false } = {}) {
-  clearTimeout(toastTimer);
-  document.getElementById('toast').replaceChildren(h(
+  hideToast();
+  const box = h(
     'div',
     { class: 'toast-box' },
     h('span', {}, message),
-    action && h('button', { type: 'button', onclick: () => { hideToast(); action.run(); } }, action.label),
-  ));
-  if (!stay) toastTimer = setTimeout(hideToast, 8000);
+    action && h('button', { type: 'button', id: action.id, onclick: () => { hideToast(); action.run(); } }, action.label),
+  );
+  document.getElementById('toast').append(box);
+  // It goes after a while, but not from under someone's mouse or keyboard.
+  const go = () => {
+    if (box.matches(':hover, :focus-within')) toastTimer = setTimeout(go, 1000);
+    else hideToast();
+  };
+  if (!stay) toastTimer = setTimeout(go, 8000);
+}
+
+/**
+ * Many people double-click everything. Their second click only counts on the control that got the first one, so it
+ * can't hit what that one opened, uncovered or moved. On a busy computer, the same goes for clicks made before the
+ * page could show what the first one did. And a finger that stays on Enter presses a button once.
+ */
+export function guardDoubleClicks() {
+  const controlOf = (el) => {
+    const control = el.closest?.('button, a, input, select, summary, label');
+    return control?.control ?? control; // A label stands for its field.
+  };
+  let first = null;
+  const check = (e) => {
+    if (!e.detail || !e.timeStamp) return; // By keyboard, by the app itself, or in a browser that doesn't say when.
+    const control = controlOf(e.target);
+    const isSecond = first && e.timeStamp < first.shown + 500 && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 30;
+    // A redrawn control is another element with the same id.
+    const isSame = isSecond && (control === first.control || (control?.id && control.id === first.control?.id));
+    if (isSecond && !isSame) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else if (e.type === 'click') {
+      const click = { control, x: e.clientX, y: e.clientY, shown: Infinity };
+      first = click;
+      setTimeout(() => { click.shown = performance.now(); });
+    }
+  };
+  window.addEventListener('mousedown', check, true);
+  window.addEventListener('click', check, true);
+  window.addEventListener('keydown', (e) => {
+    // Only the arrows are for pressing again and again.
+    if (e.repeat && e.key === 'Enter' && !e.target.closest?.('.arrows')) e.preventDefault();
+  }, true);
 }
 
 /**

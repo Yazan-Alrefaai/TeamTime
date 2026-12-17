@@ -100,13 +100,21 @@
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* The scrollbar always has its place, so nothing shifts sideways between a short page and a long one.
+   Whatever gets the keyboard focus stops short of the bars that stay on screen, instead of hiding under them. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-gutter: stable; scroll-padding-block: 16px calc(var(--bar) + env(safe-area-inset-bottom) + 16px); }
+html:has([data-tab="setup"]) { scroll-padding-block-end: 128px; }
+/* Behind a dialog the page stays still, and the scrollbar's place is dimmed with the rest. */
+html:has(dialog[open]) { overflow: hidden; background: color-mix(in srgb, var(--canvas) 45%, #090c1d); }
 body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.5 var(--text); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-h1, h2, h3, p, ul, ol, fieldset, legend { margin: 0; padding: 0; border: 0; }
+h1, h2, h3, h4, p, ul, ol, fieldset, legend { margin: 0; padding: 0; border: 0; }
+h1, h2, h3, .hint, .note, .notice p { text-wrap: pretty; }
 ul, ol { list-style: none; }
 button, input, select { font: inherit; color: inherit; }
 button, select, label, a { touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A dialog's title and a part of a page only get the focus so that reading starts there. */
+[tabindex="-1"]:focus-visible { outline: none; }
 .icon { inline-size: 1.25em; block-size: 1.25em; flex: none; }
 [dir="rtl"] :is(.icon-previous, .icon-next) { transform: scaleX(-1); }
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -120,7 +128,8 @@ button, select, label, a { touch-action: manipulation; }
 /* Clock panel */
 
 .clock { container-type: inline-size; background: var(--ground); color: #fff; }
-.clock :focus-visible { outline-color: var(--lit); }
+/* Yellow shows on the dark ground, and its dark edge on the day's sky. */
+.clock button:focus-visible { outline-color: var(--lit); box-shadow: 0 0 0 6px var(--ground); }
 .sky { --sky-soft: var(--moonlight); position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; background: linear-gradient(180deg, var(--night-top), var(--night) 70%); padding: calc(20px + env(safe-area-inset-top)) 16px 0; transition: color .4s; }
 /* The day's light ends a pixel early, under the dark strip below, or its soft edge shows as a thin line on some screens. */
 .sky::before { content: ""; position: absolute; inset: 0 0 1px; z-index: -3; background: linear-gradient(180deg, var(--day-top), var(--day) 75%); clip-path: circle(0 at 80% 115%); transition: clip-path .7s ease-out; }
@@ -131,11 +140,11 @@ button, select, label, a { touch-action: manipulation; }
 [dir="rtl"] [data-on="true"] .sky::before { clip-path: circle(165% at 20% 115%); }
 
 .scenery { position: absolute; inset: 0; z-index: -2; }
-.scenery svg { position: absolute; inset-inline: 0; inline-size: 100%; transition: opacity .5s; }
-.stars, .clouds { inset-block-start: 0; block-size: 300px; fill: #fff; }
-/* Stars fade out behind the text, so none sits between its letters. */
-.stars { opacity: .75; -webkit-mask-image: linear-gradient(to left, #000 25%, rgb(0 0 0 / 25%) 70%); mask-image: linear-gradient(to left, #000 25%, rgb(0 0 0 / 25%) 70%); }
-.clouds { opacity: .6; }
+.scenery svg { position: absolute; transition: opacity .5s; }
+.scenery :is(.stars, .far) { inset-inline: 0; inline-size: 100%; }
+.stars { inset-block-start: 0; block-size: 300px; fill: #fff; opacity: .7; }
+/* The clouds belong to the sun: one drifts in front of it, and both stay clear of the time below. */
+.clouds { inset-block-start: 22px; inset-inline-end: 34px; inline-size: 160px; block-size: 80px; fill: #fff; opacity: .88; }
 [data-on="true"] .stars, [data-on="false"] .clouds { opacity: 0; }
 .far { inset-block-end: 36px; block-size: 120px; fill: currentColor; opacity: .13; }
 [dir="rtl"] .scenery svg { transform: scaleX(-1); }
@@ -150,14 +159,15 @@ button, select, label, a { touch-action: manipulation; }
 .clock-setup .brand { display: flex; }
 
 .now { padding-block-end: 20px; }
-.hello { font-weight: 600; }
+/* A very long name ends before the sun and the moon. */
+.hello { padding-inline-end: 72px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hello:empty { display: none; }
 .date { font-size: 14px; color: var(--sky-soft); }
-/* At work or not, as a small badge with a light that breathes while the clock runs. */
+/* At work or not, as a small badge with a light that blinks while the clock runs. */
 .state { display: flex; align-items: center; gap: 8px; inline-size: fit-content; margin-block-start: 16px; padding-block: 5px; padding-inline: 10px 12px; border-radius: 999px; background: rgb(255 255 255 / 12%); font: 600 14px/1.3 var(--text); }
 .state::before { content: ""; inline-size: 8px; block-size: 8px; flex: none; border-radius: 50%; background: #9aa3dc; }
 [data-on="true"] .state { background: rgb(16 22 74 / 10%); }
-[data-on="true"] .state::before { background: var(--ground); animation: pulse 1.2s ease-in-out infinite alternate; }
+[data-on="true"] .state::before { background: var(--ground); }
 .clock-setup .state { display: block; margin: 0; padding: 0; background: none; font: 700 26px/1.2 var(--display); letter-spacing: -.015em; }
 .clock-setup .state::before { content: none; }
 .timer { margin-block-start: 4px; font: 700 76px/1.05 var(--numbers); font-size: clamp(64px, 21cqi, 100px); font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-align: start; white-space: nowrap; }
@@ -172,7 +182,9 @@ button.lot { cursor: pointer; }
 .lot > svg { display: block; inline-size: 100%; max-inline-size: 64px; block-size: auto; overflow: visible; transition: filter var(--fast); }
 .lot-day { block-size: 36px; font-size: 13px; line-height: 36px; }
 .lot[data-today] .lot-day span { padding: 3px 8px; border-radius: 999px; background: #fff; color: var(--ground); font-weight: 600; }
-.lot[data-waiting] > svg { opacity: .45; }
+/* Days before the person started: solid, so the far-off buildings don't show through. */
+.lot[data-waiting] { --tower: #2d3b9f; --pane: #1c2576; }
+[data-on="true"] .lot[data-waiting] { --tower: #4aa0d3; --pane: #3a86b8; }
 button.lot:hover > svg { filter: brightness(1.12); }
 .tower { fill: var(--tower); }
 .shade { fill: #000; opacity: .16; }
@@ -181,8 +193,11 @@ button.lot:hover > svg { filter: brightness(1.12); }
 .roofline { fill: #fff; }
 .tree { fill: var(--tree); }
 .sign { fill: var(--lit); stroke: var(--ground); stroke-width: 1.5; paint-order: stroke; }
-.pulse { animation: pulse 1.6s ease-in-out infinite alternate; }
-@keyframes pulse { from { opacity: .25; } }
+/* The light of the moment goes brighter and darker with the seconds. An endless animation would keep the computer busy all day. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  [data-beat="off"] .pulse { fill: #b8912f; }
+  [data-on="true"][data-beat="off"] .state::before { opacity: .35; }
+}
 
 .tip { position: absolute; inset-block-end: calc(100% - 36px); z-index: 2; padding: 4px 10px; border-radius: var(--r-sm); background: #fff; color: var(--ground); font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 14px rgb(0 0 0 / 25%); pointer-events: none; opacity: 0; visibility: hidden; }
 .lot:nth-child(-n + 2) .tip { inset-inline-start: 0; }
@@ -202,14 +217,23 @@ button.lot:hover > svg { filter: brightness(1.12); }
 .fix-day .icon { inline-size: 16px; block-size: 16px; }
 .fix-day:hover { background: var(--glass); color: #fff; }
 
-.sums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block-start: 20px; }
+/* The two totals, side by side with a line between them. */
+.sums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: 20px; padding-block: 16px; border: 1px solid var(--glass-line); border-radius: var(--r-lg); background: var(--glass); }
 .controls + .sums { margin-block-start: 16px; }
-.sum { padding: 12px 14px; border: 1px solid var(--glass-line); border-radius: var(--r-lg); background: var(--glass); }
+.sum { padding-inline: 13px; }
+.sum + .sum { border-inline-start: 1px solid var(--glass-line); }
 .sum h2 { font: 400 13px/1.4 var(--text); color: var(--moonlight); }
 .sum-value { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; margin-block-start: 2px; }
-.sum-value b { font: 700 24px/1.2 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sum-value span { font-size: 14px; white-space: nowrap; color: var(--moonlight); }
+.sum-value b { font: 700 22px/1.25 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Where there is little room, hours get as small as it takes for "378h 41m" to fit on one line. */
+.sum-value, .stat-value { container-type: inline-size; }
+.sum-value b { font-size: min(22px, 18cqi); }
+.sum-value span { font-size: 13px; white-space: nowrap; color: var(--moonlight); }
 .sum-standing { font-size: 13px; color: var(--moonlight); }
+/* In a narrow panel the plan goes below the hours, in both totals, so their bars stay level. */
+@container (max-width: 427px) { .sum-value { flex-direction: column; } }
+@container (max-width: 485px) { [dir="rtl"] .sum-value { flex-direction: column; } }
+@container (max-width: 340px) { .sum { padding-inline: 10px; } }
 
 .meter { display: block; block-size: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .meter span { display: block; block-size: 100%; inline-size: calc(var(--fill) * 100%); border-radius: inherit; background: var(--accent); }
@@ -222,6 +246,9 @@ button.lot:hover > svg { filter: brightness(1.12); }
 .tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; block-size: var(--bar); color: var(--soft); font-size: 12px; font-weight: 400; text-decoration: none; transition: color var(--fast); }
 .tabs a .icon { box-sizing: content-box; inline-size: 22px; block-size: 22px; padding: 3px 18px; border-radius: 999px; transition: background-color var(--fast); }
 .tabs a[aria-current] { color: var(--accent); font-weight: 600; }
+/* Every label takes the room of its bold version, so choosing a tab doesn't move the others. */
+.tabs a span { display: grid; justify-items: center; }
+.tabs a span::after { content: attr(data-label); content: attr(data-label) / ""; block-size: 0; font-weight: 600; visibility: hidden; overflow: hidden; }
 .tabs a[aria-current] .icon { background: var(--accent-soft); }
 .tabs a:focus-visible { outline-offset: -4px; }
 
@@ -245,7 +272,7 @@ button.lot:hover > svg { filter: brightness(1.12); }
 input:not([type="checkbox"], [type="radio"]), select { block-size: 42px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-md); background-color: var(--paper); transition: border-color var(--fast), box-shadow var(--fast); }
 input:not([type="checkbox"], [type="radio"]):hover, select:hover { border-color: color-mix(in srgb, var(--edge), var(--ink) 35%); }
 /* The outline is see-through, so High Contrast mode, which drops shadows, still shows focus. */
-input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible { outline: 2px solid transparent; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible { outline: 2px solid transparent; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--ring); }
 /* Selects look the same everywhere, with their own arrow. */
 select { appearance: none; -webkit-appearance: none; padding-inline: 12px 34px; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 10px center; background-size: 18px; cursor: pointer; }
 [dir="rtl"] select { background-position: left 10px center; }
@@ -261,12 +288,13 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 
 /* One choice out of a few, as a segmented control: two side by side, three in a row, four in a square. */
 .choice-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-block-start: 8px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--sunken); }
-.choice[data-count="2"] .choice-options { inline-size: fit-content; grid-auto-columns: minmax(7.5em, auto); }
+.choice[data-count="2"] .choice-options { inline-size: min(254px, 100%); }
 .choice[data-count="4"] .choice-options { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .choice label { position: relative; cursor: pointer; }
 .choice input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choice span { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 38px; padding: 6px 14px; border-radius: var(--r-sm); color: var(--soft); font-size: 14px; font-weight: 600; text-align: center; transition: background-color var(--fast), color var(--fast), box-shadow var(--fast); }
 .choice .icon { inline-size: 16px; block-size: 16px; }
+@media (max-width: 359px) { .choice[data-count="3"] span { flex-direction: column; gap: 2px; padding-inline: 4px; } }
 .choice label:hover span { color: var(--ink); }
 .choice input:checked + span { outline: 1px solid var(--edge); outline-offset: -1px; background: var(--segment); color: var(--ink); box-shadow: var(--shadow-card); }
 .choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -279,21 +307,28 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 /* Pages */
 
 .view h2 { font: 600 22px/1.25 var(--display); letter-spacing: -.015em; }
-.view h3 { margin-block: 36px 10px; font: 600 18px/1.3 var(--display); letter-spacing: -.01em; }
-.stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-block-end: 20px; }
-.stepper h2 { margin-inline: 4px; font-variant-numeric: tabular-nums; }
-.stepper > .arrow:first-child { margin-inline-start: -10px; }
-.stepper-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
-.stepper-actions:empty { display: none; }
-.view-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 14px; }
+.view h3 { margin-block: 32px 12px; font: 600 18px/1.3 var(--display); letter-spacing: -.01em; }
+.view h4 { margin-block: 20px 8px; font: 600 14px/1.3 var(--text); color: var(--soft); }
+.view a:not(.tabs a) { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-block-size: 40px; margin-block-end: 20px; }
+.page-head h2 { font-variant-numeric: tabular-nums; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.page-actions:empty { display: none; }
+.arrows { display: flex; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--paper); box-shadow: var(--shadow-card); }
+.arrows .arrow { inline-size: 38px; block-size: 38px; border-radius: 9px; }
+.arrows .arrow + .arrow { border-inline-start: 1px solid var(--line-strong); border-start-start-radius: 0; border-end-start-radius: 0; }
+.arrows .arrow:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
 .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-block-end: 20px; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); border-radius: var(--r-lg); background: var(--accent-soft); }
 .notice p { flex: 1 1 240px; }
+.notice b { display: block; font-weight: 600; }
 
 .card { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); box-shadow: var(--shadow-card); overflow: hidden; }
-.card + .note, .note + .note { margin-block-start: 12px; }
+.card + .note, .note + .note, .offs + .note, .legend + .note { margin-block-start: 12px; }
+.note + .install-place { margin-block-start: 20px; }
 
 .rows li + li { border-block-start: 1px solid var(--line); }
-.row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 68px; padding: 10px 14px; border: 0; background: none; text-align: start; cursor: pointer; transition: background-color var(--fast); }
+.row, .total { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; }
+.row { inline-size: 100%; min-block-size: 68px; border: 0; background: none; text-align: start; cursor: pointer; transition: background-color var(--fast); }
 .row:hover { background: var(--sunken); }
 .row:focus-visible { outline-offset: -2px; }
 .row[data-today] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
@@ -308,40 +343,67 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 .row-times > span { color: var(--ink); }
 .row-hours { display: grid; justify-items: end; min-inline-size: 76px; font-size: 13px; color: var(--soft); white-space: nowrap; }
 .row-hours b { font: 700 18px/1.3 var(--numbers); font-variant-numeric: tabular-nums; color: var(--ink); }
+/* How far over or under its plan a day was needs a wider window. */
+.row-compared, .row-more { display: none; }
+.row-more { inline-size: 18px; block-size: 18px; color: var(--edge); transition: translate var(--fast), color var(--fast); }
+:is(.row, .off):hover .row-more { color: var(--accent); translate: 2px 0; }
+[dir="rtl"] :is(.row, .off):hover .row-more { translate: -2px 0; }
+.bar { display: flex; gap: 3px; block-size: 6px; }
+.bar > span { flex: 0 1 var(--size); border-radius: 999px; background: var(--accent); overflow: hidden; }
+.bar > .bar-plan { background: var(--track); }
+.bar-plan::before { content: ""; display: block; inline-size: calc(var(--fill) * 100%); block-size: 100%; border-radius: inherit; background: var(--accent); }
 .tag { display: inline-flex; align-items: center; gap: 6px; }
-.total { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; border-block-start: 1px solid var(--line); background: var(--sunken); font-weight: 600; }
-.total-standing { font-size: 14px; font-weight: 400; color: var(--soft); text-align: end; }
-.total .row-hours b { font-size: 22px; }
+.total { padding-block: 14px; border-block-start: 1px solid var(--line-strong); background: var(--sunken); }
+.total > b { font-weight: 600; }
+.total-standing { font-size: 14px; }
+.total .row-hours b { font-size: 20px; }
 
 /* Figures in tiles: the month's totals and the year's vacation days. */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block-end: 16px; }
 .stat { display: grid; align-content: start; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); box-shadow: var(--shadow-card); }
 .stat-label { font-size: 13px; font-weight: 400; color: var(--soft); }
 .stat-value { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
-.stat-value b { font: 700 28px/1.2 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-value b { font: 700 28px/1.2 var(--numbers); font-size: min(28px, 18cqi); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-value span { font-size: 14px; color: var(--soft); white-space: nowrap; }
 .stat .meter { margin-block: 8px 4px; }
-.stat-note { font-size: 13px; color: var(--soft); }
+.stat-note { font-size: 13px; color: var(--soft); text-wrap: pretty; }
 /* On phones the first of three tiles gets the whole row, so none is left alone below. */
-@media (max-width: 599px) { .stat:first-child:nth-last-child(3) { grid-column: 1 / -1; } }
-.allowance { margin-block-end: 28px; }
+@media (max-width: 599px) {
+  .stat:first-child:nth-last-child(3) { grid-column: 1 / -1; }
+  .arrows ~ .page-actions:not(:empty) { flex: 1 1 100%; }
+  .arrows ~ .page-actions .btn { flex: 1; }
+}
+/* One block for each vacation day: free, then coming up, then taken. */
+.allowance-days { display: flex; gap: 4px; margin-block: 10px 6px; }
+.allowance-days[data-many] { gap: min(4px, .5%); }
+.allowance-days span { flex: 1; block-size: 10px; border-radius: 3px; background: var(--track); }
+.allowance-days [data-day="left"] { background: var(--vacation); }
+.allowance-days [data-day="booked"] { background: color-mix(in srgb, var(--vacation) 40%, var(--paper)); }
 
-.calendar-card { padding: 12px 12px 4px; }
-.calendar-card > .note { margin-block-end: 4px; padding-inline: 2px; font-size: 13px; }
+.calendar-card { padding: 8px 12px 12px; }
 .calendar { display: grid; gap: 4px; }
 .calendar-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .calendar-head { padding-block: 6px 2px; text-align: center; font-size: 12px; font-weight: 600; color: var(--soft); }
 .week-head { display: none; }
 /* Each day is a container, so its hours can shrink to fit "10:15" in a narrow column. */
 .cell { container-type: inline-size; display: flex; flex-direction: column; block-size: 64px; padding: 5px 3px 6px; border: 1px solid transparent; border-radius: var(--r-sm); background: var(--sunken); text-align: start; cursor: pointer; transition: border-color var(--fast), background-color var(--fast); }
-.cell:hover { border-color: var(--edge); }
-.cell[data-off] { background: var(--accent-soft); }
+/* Workdays are filled, days without work only outlined, and other months' days bare. */
+.cell[data-free] { border-color: var(--line); background: none; }
+.cell[data-off="holiday"] { --kind: var(--holiday); }
+.cell[data-off="vacation"] { --kind: var(--vacation); }
+.cell[data-off="sick"] { --kind: var(--sick); }
+.cell[data-off] { background: color-mix(in srgb, var(--kind) 11%, var(--paper)); }
 .cell[data-today] { border: 2px solid var(--accent); padding: 4px 2px 5px; background: var(--paper); }
-.cell[data-outside] { background: none; opacity: .5; }
+.cell[data-outside] { border-color: transparent; background: none; }
+.cell[data-outside] .cell-hours { font-weight: 400; color: var(--soft); }
+.cell[data-outside] :is(.meter, .icon) { opacity: .5; }
+.cell:hover { border-color: var(--edge); }
 .cell-day { display: flex; align-items: center; justify-content: space-between; font-size: 12px; line-height: 1.3; color: var(--soft); font-variant-numeric: tabular-nums; }
 .cell[data-today] .cell-day { color: var(--accent); font-weight: 700; }
 .cell-day .icon { inline-size: 14px; block-size: 14px; }
 .cell-hours { margin-block: auto 4px; font: 600 15px/1.2 var(--numbers); font-size: min(15px, 37cqi); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cell .cell-planned { font-weight: 400; color: var(--soft); }
+.cell-name { display: none; }
 .cell .meter { block-size: 4px; }
 .week-sum { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; min-block-size: 10px; padding: 2px 4px 10px; font-size: 13px; color: var(--soft); }
 .week-sum b { font: 700 16px/1.2 var(--numbers); font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -365,6 +427,11 @@ button.off:focus-visible { outline-offset: -2px; }
 .off-name span, .off-side { font-size: 14px; color: var(--soft); }
 /* The name wraps, the side note doesn't. */
 .off-side { flex: none; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) {
+  .off { flex-wrap: wrap; row-gap: 0; }
+  .off-name { flex-basis: calc(100% - 50px); }
+  .off-side { margin-inline-start: 50px; }
+}
 
 .festivals { display: grid; gap: 0 32px; margin-block-start: 12px; padding-inline: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); box-shadow: var(--shadow-card); overflow: hidden; }
 /* The last row's line is hidden under the card's edge. */
@@ -373,17 +440,33 @@ button.off:focus-visible { outline-offset: -2px; }
 .festivals label span { display: grid; }
 .festivals label span span { font-size: 14px; color: var(--soft); }
 .festivals select { block-size: 38px; }
+@media (max-width: 359px) {
+  .festivals li { flex-wrap: wrap; gap: 0; }
+  .festivals label { flex-basis: 100%; }
+  .festivals select { margin-inline-start: 34px; margin-block-end: 12px; }
+}
 .group .festivals { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-details { margin-block-start: 32px; }
-summary { min-block-size: 44px; font: 600 18px/44px var(--display); cursor: pointer; }
+details { margin-block-start: 28px; }
+summary { display: flex; align-items: center; gap: 6px; inline-size: fit-content; min-block-size: 44px; margin-inline-start: -5px; font: 600 18px/1.3 var(--display); letter-spacing: -.01em; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary .icon { inline-size: 18px; block-size: 18px; color: var(--soft); transition: rotate var(--fast); }
+details[open] summary .icon { rotate: 90deg; }
+[dir="rtl"] details[open] summary .icon { rotate: -90deg; }
 details .offs { margin-block-start: 8px; }
 
 /* Settings and setup: each part in its own card. */
 .group { display: grid; gap: 16px; container-type: inline-size; }
 .settings .group, .setup .group { padding: 20px 24px 24px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); box-shadow: var(--shadow-card); }
-.settings .group + .group { margin-block-start: 16px; }
-.group > :is(h2, h3) { margin: 0; font: 600 18px/1.3 var(--display); letter-spacing: -.01em; }
-.settings > .note { margin-block-start: 16px; text-align: center; }
+.settings :is(.group, .notice) { margin-block: 0 16px; }
+.group :is(h2, h3) { margin: 0; font: 600 18px/1.3 var(--display); letter-spacing: -.01em; }
+.group .check { margin-block: -10px; }
+.version { text-align: center; }
+/* Two fields share a row where there's room for both. */
+.fields { display: grid; gap: 20px 32px; align-items: start; }
+@container (min-width: 560px) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.erase { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-block-start: 4px; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
+.erase .btn { margin-inline: -16px; }
+.plan-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .plan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @container (min-width: 440px) { .plan { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (min-width: 720px) { .plan { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; } }
@@ -391,9 +474,15 @@ details .offs { margin-block-start: 8px; }
 .plan-day label { font-size: 13px; font-weight: 400; color: var(--soft); }
 .plan-day select { inline-size: 100%; padding-inline: 10px 28px; background-position: right 8px center; background-size: 16px; font: 600 16px/1 var(--numbers); font-variant-numeric: tabular-nums; }
 [dir="rtl"] .plan-day select { background-position: left 8px center; }
-.plan-total { grid-column: 1 / -1; justify-self: end; font: 700 20px/1.2 var(--numbers); font-variant-numeric: tabular-nums; }
-.setup { display: grid; gap: 20px; }
+.plan-total { font: 700 18px/1.3 var(--numbers); font-variant-numeric: tabular-nums; }
+.setup { display: grid; gap: 16px; }
 .setup .notice { margin: 0; }
+.setup-top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.setup-top .btn { margin-block-end: 4px; }
+.app[data-tab="setup"] .view { padding-block-end: 0; }
+/* The way on from setup stays in view at the bottom. */
+.begin { position: sticky; inset-block-end: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line); background: var(--canvas); }
+.begin > * { flex: 1 1 240px; }
 
 /* Dialogs rise from the bottom on phones and sit in the middle elsewhere. */
 
@@ -402,7 +491,7 @@ dialog[open] { animation: rise .25s ease-out; }
 dialog::backdrop { background: rgb(9 12 29 / 55%); }
 dialog[open]::backdrop { animation: fade .2s ease-out; }
 dialog header { padding: 24px 24px 0; }
-dialog h2 { font: 600 20px/1.3 var(--display); letter-spacing: -.01em; outline: none; }
+dialog h2 { font: 600 20px/1.3 var(--display); letter-spacing: -.01em; }
 dialog header p { margin-block-start: 2px; font-size: 14px; color: var(--soft); }
 .dialog-body { display: grid; gap: 20px; padding: 20px 24px 24px; }
 .dialog-body:empty { display: none; }
@@ -416,7 +505,17 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 /* Time fields size themselves to the device's 12 or 24-hour format. */
 .entry input { inline-size: auto; min-inline-size: 6.5em; padding-inline: 10px; }
 .entry-length, .entry-now { flex: 1; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+.entry .arrow { margin-inline-start: auto; }
 .entry .error { flex-basis: 100%; }
+/* In a narrow window the two times fill a line, or one each when they are enlarged a lot. The length and the bin go below. */
+@media (max-width: 459px) {
+  .entry { row-gap: 6px; }
+  .entry input { flex: 1 0 auto; padding-inline: 8px; }
+  .entry-length, .entry-now { flex-basis: calc(100% - 52px); }
+}
+@media (max-width: 339px) { .entry input::-webkit-calendar-picker-indicator { display: none; } }
+.entries-sum { margin-block: -2px 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.entries-sum:empty { display: none; }
 .pair { display: flex; flex-wrap: wrap; gap: 16px; }
 .share { display: flex; flex-wrap: wrap; gap: 8px; }
 .share input { flex: 1 1 16em; min-inline-size: 0; color: var(--soft); font-size: 14px; }
@@ -426,6 +525,7 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 
 .toast { position: fixed; inset: auto 12px calc(var(--bar) + env(safe-area-inset-bottom) + 12px); z-index: 10; display: grid; justify-items: center; pointer-events: none; }
 .toast-box { display: flex; align-items: center; gap: 16px; max-inline-size: 520px; padding-block: 8px; padding-inline: 16px 8px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 14px; box-shadow: var(--shadow-float); pointer-events: auto; animation: rise .25s ease-out; }
+[data-tab="setup"] + .toast { inset-block-end: calc(112px + env(safe-area-inset-bottom)); }
 .toast-box span { padding-block: 6px; }
 .toast-box button { min-block-size: 36px; padding: 4px 14px; border: 0; border-radius: var(--r-sm); background: var(--lit); color: #10164a; font-weight: 700; cursor: pointer; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
@@ -435,9 +535,11 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 
 @media (pointer: coarse) {
   .btn { min-block-size: 44px; }
-  .arrow { inline-size: 44px; block-size: 44px; }
+  .arrow, .arrows .arrow { inline-size: 44px; block-size: 44px; }
   input:not([type="checkbox"], [type="radio"]), select { block-size: 46px; }
-  .choice span { min-block-size: 42px; }
+  .festivals select { block-size: 44px; }
+  .choice span { min-block-size: 44px; }
+  .fix-day, .toast-box button { min-block-size: 44px; }
 }
 
 /* Phones, away from the week page: the clock shrinks to one line. */
@@ -459,6 +561,8 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 
 @media (min-width: 600px) {
   .view { padding: 28px 32px 48px; }
+  .begin { margin-inline: -32px; padding-inline: 32px; }
+  .begin .btn { flex: none; }
   .sky { padding-inline: 32px; }
   .ground { padding-inline: 32px; }
   .calendar-row { grid-template-columns: repeat(7, minmax(0, 1fr)) 76px; }
@@ -466,26 +570,37 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   .cell { block-size: 76px; padding: 6px 6px 8px; }
   .cell[data-today] { padding: 5px 5px 7px; }
   .cell-day { font-size: 13px; }
+  .cell-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: none; margin-block-start: auto; font-size: 12px; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; }
+  /* Too narrow for words: the icon and the list below the calendar say it. */
+  @container (max-width: 55px) { .cell-name { display: none; } }
   .cell-hours { font-size: min(17px, 37cqi); }
   .week-sum { grid-column: auto; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0; text-align: center; }
   .week-sum b { font-size: 17px; }
   .week-sum-label { display: none; }
   dialog { max-inline-size: 520px; margin: auto; border-radius: var(--r-xl); }
-  .row { grid-template-columns: 110px minmax(0, 1fr) auto; padding-inline: 18px; }
-  .total { padding-inline: 18px; }
+  /* The same columns in every row, wide enough for the longest comparison. Arabic needs more. */
+  .row, .total { grid-template-columns: 110px minmax(0, 1fr) 144px 18px; padding-inline: 18px; }
+  [dir="rtl"] :is(.row, .total) { grid-template-columns: 110px minmax(0, 1fr) 184px 18px; }
+  .row-compared, .row-more { display: block; }
+  .row-compared + .row-of { display: none; }
 }
 @media (min-width: 600px) and (max-width: 959px) {
   .app:not([data-compact]) .sky { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 32px; align-items: end; }
   .app:not([data-compact]) .now { align-self: start; padding-block-end: 56px; }
   .app:not([data-compact]) .ground { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 32px; align-items: center; }
-  .app:not([data-compact]) .timer { font-size: clamp(64px, 13cqi, 96px); }
+  /* Room for a day of more than ten hours. */
+  .app:not([data-compact]) .timer { font-size: clamp(56px, 11.5cqi, 88px); }
   .sums, .controls + .sums { margin: 0; }
-  .moon, .sun { inset-inline-end: 46%; }
+  .moon, .sun { inset-inline-end: 54%; }
+  /* Turned around, so the small cloud isn't beside the date. */
+  .clouds { inset-inline-end: calc(54% - 114px); scale: -1 1; }
 }
 
 /* Wide screens */
 
 @media (min-width: 960px) {
+  html { scroll-padding-block: 76px 24px; }
+  html:has([data-tab="setup"]) { scroll-padding-block: 24px 100px; }
   .app, .app[data-tab="setup"] { display: grid; grid-template-columns: clamp(400px, 34vw, 500px) minmax(0, 1fr); grid-template-rows: auto 1fr; padding: 0; }
   .clock { grid-row: 1 / 3; position: sticky; inset-block-start: 0; display: flex; flex-direction: column; block-size: 100vh; block-size: 100dvh; overflow: auto; }
   .sky { flex: 1 0 auto; padding-block-start: 24px; }
@@ -501,8 +616,10 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   .tabs a[aria-current], .tabs a[aria-current]:hover { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
   .view { inline-size: 100%; padding: 28px 40px 56px; }
   .app[data-tab="setup"] .view { grid-row: 1 / 3; padding-block-start: 40px; }
+  .begin { margin-inline: -40px; padding-inline: 40px; }
   .festivals { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
   .toast { inset-block-end: 24px; inset-inline-start: clamp(400px, 34vw, 500px); }
+  [data-tab="setup"] + .toast { inset-block-end: 100px; }
 }
 
 /* Shorter windows get tighter spacing, so the whole clock stays in view without scrolling.
@@ -519,7 +636,7 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   [data-on="true"] .knob { inset-inline-start: calc(100% - 53px); }
   .fix-day { margin-block-start: 6px; }
   .controls + .sums { margin-block-start: 10px; }
-  .sum { padding-block: 8px; }
+  .sums { padding-block: 10px; }
 }
 @media (min-width: 960px) and (max-height: 773px) {
   .timer { font-size: clamp(52px, 13cqi, 72px); }
@@ -530,15 +647,61 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   .knob { inset-block: 6px; inset-inline-start: 6px; inline-size: 42px; }
   [data-on="true"] .knob { inset-inline-start: calc(100% - 48px); }
   .ground { padding-block: 6px 12px; }
-  .sums { gap: 10px; }
-  .sum { padding-block: 6px; }
+  .sums { padding-block: 8px; }
   .sum .meter { margin-block: 6px 4px; }
+  /* The whole week, and nearly every month, fits a laptop's browser window. */
+  .view { padding-block: 20px 24px; }
+  .page-head { margin-block-end: 14px; }
+  .row { min-block-size: 56px; padding-block: 6px; }
+  .row-body { gap: 6px; }
+  .total { padding-block: 8px; }
+  .stats { margin-block-end: 12px; }
+  .stat { padding-block: 10px; }
+  .stat-value b { font-size: min(24px, 18cqi); }
+  .cell { block-size: 62px; padding-block: 4px 5px; }
+  .cell[data-today] { padding-block: 3px 4px; }
 }
 /* A browser window on a 768px-high laptop, with toolbars and the taskbar. */
 @media (min-width: 960px) and (max-height: 707px) {
   .brand { display: none; }
 }
+/* A Full HD laptop enlarged to 150%, the usual setting there. The skyline's floors get lower at the same height, in city.js. */
+@media (min-width: 960px) and (max-height: 649px) {
+  .hello { display: none; }
+  .state { margin-block-start: 6px; }
+  .now { padding-block-end: 4px; }
+  .lot-day { block-size: 32px; line-height: 32px; }
+  .sky::after { block-size: 32px; }
+  .far { inset-block-end: 32px; }
+  .tip { inset-block-end: calc(100% - 32px); }
+  .view { padding-block-start: 14px; }
+  .page-head { margin-block-end: 10px; }
+  .row { min-block-size: 50px; padding-block: 3px; }
+}
+@media (min-width: 960px) and (max-height: 599px) {
+  .timer { font-size: clamp(48px, 12cqi, 56px); }
+  .switch { block-size: 48px; }
+  .knob { inline-size: 36px; }
+  [data-on="true"] .knob { inset-inline-start: calc(100% - 42px); }
+  .ground { padding-block-end: 10px; }
+  .sum .meter { display: none; }
+}
+
+/* High Contrast on Windows uses the person's own few colours, without backgrounds or shadows. Whatever those showed
+   gets a line around it or the colour for chosen things. */
+@media (forced-colors: active) {
+  dialog, .toast-box { border: 1px solid CanvasText; }
+  .switch, [data-on] .switch, .btn-main, .btn-danger, .toast-box button { forced-color-adjust: none; border: 1px solid Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
+  :is(.clock .switch, .btn-main, .btn-danger, .toast-box button):focus-visible { outline-color: CanvasText; box-shadow: none; }
+  .knob, [data-on] .knob { background: HighlightText; box-shadow: none; }
+  .state::before, [data-on] .state::before { forced-color-adjust: none; background: CanvasText; }
+  .tabs a[aria-current] span { text-decoration: underline 2px; text-underline-offset: 7px; }
+  .row-more { color: CanvasText; }
+  .meter, .bar > span { block-size: 8px; border: 1px solid CanvasText; }
+  .meter span, .sum .meter span, .bar-plan::before, .bar > .bar-extra { forced-color-adjust: none; background: Highlight; }
+  .bar > .bar-extra { border-color: Highlight; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; }
+  *, *::before, *::after, ::backdrop { transition: none !important; animation: none !important; }
 }

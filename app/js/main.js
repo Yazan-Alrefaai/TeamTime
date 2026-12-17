@@ -5,10 +5,11 @@ import { createClock } from './clock.js';
 import { openDay, openDayOff, openForgotten, openRules } from './dialogs.js';
 import { finish, looksForgotten, planOn } from './hours.js';
 import { setupScreen } from './setup.js';
+import { dueReminder } from './reminders.js';
 import { holidayEntries, readRules, rulesInLink } from './rules.js';
 import { createStore, fillNewRules, fromBackup, newState, toBackup } from './store.js';
 import { DEFAULT_TEAM, readTeam } from './team.js';
-import { h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
+import { guardDoubleClicks, h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
 import { daysOffView, monthView, settingsView, weekView } from './views.js';
 import { countDays, dayOffName, duration, fullDay, setLanguage, t, timeOfDay, weekdayName } from './words.js';
 import { monthWorkbook } from './xlsx.js';
@@ -17,6 +18,7 @@ const TEAM_KEY = 'teamtime:team';
 const DISMISSED_KEY = 'teamtime:install-dismissed';
 const SEEN_KEY = 'teamtime:seen';
 const RULES_KEY = 'teamtime:rules';
+const REMINDERS_KEY = 'teamtime:reminders';
 const VIEWS = { week: weekView, month: monthView, daysOff: daysOffView, settings: settingsView };
 const root = document.getElementById('app');
 const version = document.querySelector('meta[name=version]').content;
@@ -27,6 +29,8 @@ const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const userAgent = navigator.userAgent;
 const safari = /Safari\//.test(userAgent) && !/Chrome|Chromium|CriOS|Edg|FxiOS|Firefox|OPR|Android/.test(userAgent);
 const touchApple = /iPhone|iPad|iPod/.test(userAgent) || navigator.maxTouchPoints > 1;
+// Phones have notifications too, but not for a page that only runs while it's in front.
+const canNotify = 'Notification' in window && !/Android|iPhone|iPad|iPod/.test(userAgent);
 
 function openStorage() {
   try {
@@ -55,6 +59,7 @@ function run(storage) {
   let shownMinute = 0;
   let lastToggle = 0;
   let snoozed = false;
+  let nextPart = null;
 
   /** Run something that saves. Returns false, with a message on screen, if the browser couldn't store it. */
   function saving(action) {
@@ -68,6 +73,7 @@ function run(storage) {
       return false;
     }
   }
+  const undoTo = (before) => ({ id: 'undo', label: t('undo'), run: () => saving(() => store.replace(before)) });
 
   const app = {
     get state() { return store.state; },
@@ -78,22 +84,33 @@ function run(storage) {
     weekDay: null, // null follows today
     monthDay: null,
     installPrompt: null,
+    showInstallOffer() {}, // Set by a page that has a place for it.
 
     update: (change) => saving(() => store.update(change)),
+    /** Save a change, say so, and offer to undo it. */
+    change(message, change) {
+      const before = store.state;
+      const saved = app.update(change);
+      if (saved) toast(message, undoTo(before));
+      return saved;
+    },
     go(change) {
       Object.assign(app, change);
       render();
     },
+    /** Open the next page at one of its parts instead of at the top. */
+    showNext: (id) => { nextPart = id; },
     openDay: (day) => openDay(app, day),
     openDayOff: (entry) => openDayOff(app, entry),
 
-    toggleClock() {
-      // A double tap must not start and stop at once.
+    toggleClock(click) {
+      // A double click must not start and stop at once. Neither must a second click by someone whose busy computer
+      // hadn't shown the first one yet, so this goes by when they clicked, not by when the app hears of it.
       const now = Date.now();
-      if (now - lastToggle < 700) return;
-      lastToggle = now;
+      const late = click.timeStamp ? performance.now() - click.timeStamp : 0; // Without a time, it counts as just clicked.
+      if (now - late < lastToggle + 700) return;
       const before = store.state;
-      const undo = { label: t('undo'), run: () => saving(() => store.replace(before)) };
+      const undo = undoTo(before);
       const { active } = before;
       if (!active) {
         const started = app.update((s) => { s.active ??= { day: dayOf(now), in: minuteOf(now), since: now }; });
@@ -104,6 +121,7 @@ function run(storage) {
         if (entry.out > entry.in) app.stopWith(entry, undo);
         else if (app.update((s) => { s.active = null; })) toast(t('tooShort'), undo);
       }
+      lastToggle = Date.now();
     },
     stopWith(entry, undo) {
       const { day } = store.state.active;
@@ -119,10 +137,13 @@ function run(storage) {
     },
 
     /** Change a festival or team holiday for one year: dates, null for not taken, undefined for as calculated. */
-    changeHoliday: (key, change) => app.update((s) => {
-      if (change === undefined) delete s.changes[key];
-      else s.changes[key] = change;
-    }),
+    changeHoliday(holiday, change) {
+      const said = change === null ? 'offSkipped' : 'offSaved';
+      return app.change(t(holiday.removed ? 'offBack' : said, { name: dayOffName(holiday) }), (s) => {
+        if (change === undefined) delete s.changes[holiday.key];
+        else s.changes[holiday.key] = change;
+      });
+    },
 
     async exportMonth(month, days) {
       const who = store.state.name.replace(/[\\/:*?"<>|\s]+/g, '-');
@@ -183,6 +204,7 @@ function run(storage) {
       submit: () => {
         hideToast();
         storage.removeItem(SEEN_KEY);
+        storage.removeItem(REMINDERS_KEY);
         store.erase();
         window.scrollTo(0, 0);
       },
@@ -199,16 +221,70 @@ function run(storage) {
       const prompt = app.installPrompt;
       app.installPrompt = null;
       await prompt.prompt();
-      render();
+      app.showInstallOffer();
     },
     dismissInstall() {
       storage.setItem(DISMISSED_KEY, '1');
-      render();
+      app.showInstallOffer();
     },
 
     /** When the app was last open while the clock ran. A computer often sleeps soon after its owner leaves. */
     lastSeen: () => Number(storage.getItem(SEEN_KEY)) || null,
+
+    canRemind: canNotify,
+    remindersOn: () => Notification.permission === 'granted' && reminded() !== null,
+    /** Turn reminders on or off, and return what they are now. Browsers only ask for permission after a click. */
+    async setReminders(on) {
+      if (!on) {
+        storage.removeItem(REMINDERS_KEY);
+        return false;
+      }
+      try {
+        if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked.');
+        // Also shows right away if the computer itself is hiding notifications.
+        notify(t('remindersOn'), t('remindersSample'), 'sample');
+      } catch (error) {
+        console.warn(error);
+        toast(t('remindersBlocked'));
+        return false;
+      }
+      storage.setItem(REMINDERS_KEY, '{}');
+      return true;
+    },
   };
+
+  /** The last reminder of each kind, or null while they are off. Not part of the hours, so a backup doesn't carry them. */
+  function reminded() {
+    try {
+      return JSON.parse(storage.getItem(REMINDERS_KEY));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Two windows showing the same one use the same tag, so it appears once. */
+  function notify(title, body, tag) {
+    const { lang, dir } = document.documentElement;
+    const note = new Notification(title, { body, tag, lang, dir, icon: 'icons/icon-192.png' });
+    note.onclick = () => {
+      window.focus();
+      note.close();
+    };
+  }
+
+  function remind() {
+    if (!app.canRemind || !app.remindersOn()) return;
+    const due = dueReminder(store.state, app.team, app.now);
+    const last = reminded();
+    if (!due || last[due.kind] === due.id) return;
+    try {
+      storage.setItem(REMINDERS_KEY, JSON.stringify({ ...last, [due.kind]: due.id }));
+    } catch {
+      return; // With no record of it, it would come back every minute.
+    }
+    if (due.kind === 'stop') notify(t('doneToday', { h: duration(due.minutes) }), t('remindStopBody'), due.id);
+    else notify(t('remindStart'), t('remindStartBody', { time: timeOfDay(due.time) }), due.id);
+  }
 
   function markSeen() {
     if (!store.state?.active) return;
@@ -309,7 +385,7 @@ function run(storage) {
     applyLanguage(store.state.lang ?? deviceLanguage());
     clock = createClock(app);
     view = h('main', { class: 'view' });
-    tabs = h('nav', { class: 'tabs' }, Object.keys(VIEWS).map((id) => h('a', { href: `#${id}`, id: `tab-${id}` }, icon(id === 'daysOff' ? 'holiday' : id), h('span', {}, t(id)))));
+    tabs = h('nav', { class: 'tabs' }, Object.keys(VIEWS).map((id) => h('a', { href: `#${id}`, id: `tab-${id}` }, icon(id), h('span', { 'data-label': t(id) }, t(id)))));
     root.replaceChildren(clock.el, tabs, view);
     render();
   }
@@ -338,8 +414,21 @@ function run(storage) {
     else navigator.clearAppBadge?.().catch(() => {});
   }
 
-  /** Show new data. Settings is left alone, because redrawing a form can swallow a click or half-typed text. */
+  // Redrawing a page between the press and the release of a click would swallow the click, so it waits until after.
+  let pressed = false;
+  let redrawAfter = false;
+  const release = () => setTimeout(() => {
+    pressed = false;
+    if (redrawAfter) showChanges();
+  });
+  window.addEventListener('pointerdown', () => { pressed = true; }, true);
+  // The last two are for a button whose release the page never hears of, as after a right click on a Mac.
+  for (const ending of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) window.addEventListener(ending, release);
+
+  /** Show new data. Settings is left alone, because redrawing a form would lose half-typed text. */
   function showChanges() {
+    redrawAfter = pressed;
+    if (pressed) return;
     if (app.tab !== 'settings') render();
     else if (clock) {
       app.now = Date.now();
@@ -364,7 +453,12 @@ function run(storage) {
     const tab = location.hash.slice(1);
     app.tab = VIEWS[tab] ? tab : 'week';
     render();
-    window.scrollTo(0, 0);
+    const part = nextPart && document.getElementById(nextPart);
+    nextPart = null;
+    if (part) {
+      part.focus({ preventScroll: true });
+      part.scrollIntoView();
+    } else window.scrollTo(0, 0);
   }
 
   // Time passing
@@ -387,6 +481,7 @@ function run(storage) {
     const { active, plans } = store.state;
     // The dialog reads when the app was last open, so that is only updated after it.
     if (active && !snoozed && looksForgotten(active, planOn(plans, active.day), app.now)) askForgotten();
+    else remind();
     markSeen();
   }
 
@@ -442,16 +537,31 @@ function run(storage) {
     });
   }
 
+  // Ctrl+Z, or Cmd+Z on a Mac, presses the Undo button while there is one. Fields keep their own undo, and nothing may
+  // change behind a dialog.
+  window.addEventListener('keydown', (e) => {
+    const undo = document.getElementById('undo');
+    if (!undo || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+    if (e.target.closest?.('input, select') || document.querySelector('dialog')) return;
+    // An Arabic keyboard has another letter on that key.
+    const isZ = e.key.toLowerCase() === 'z' || (e.code === 'KeyZ' && !/^[a-z]$/i.test(e.key));
+    if (!isZ) return;
+    e.preventDefault();
+    undo.click();
+  });
   window.addEventListener('hashchange', showTab);
-  window.addEventListener('storage', (e) => store.reload(e.key));
+  window.addEventListener('storage', (e) => {
+    // Undo would also take back what the other window just did.
+    if (store.reload(e.key)) hideToast();
+  });
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     app.installPrompt = e;
-    render();
+    app.showInstallOffer();
   });
   window.addEventListener('appinstalled', () => {
     app.installPrompt = null;
-    render();
+    app.showInstallOffer();
   });
   window.addEventListener('pagehide', markSeen);
   document.addEventListener('visibilitychange', () => {
@@ -497,6 +607,7 @@ async function keepOffline() {
 applyLanguage(deviceLanguage());
 const storage = openStorage();
 if (storage) {
+  guardDoubleClicks();
   run(storage);
   keepOffline().catch((error) => console.warn('Offline use is not available.', error));
 } else {

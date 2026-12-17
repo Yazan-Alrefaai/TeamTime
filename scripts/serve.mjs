@@ -3,6 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -12,23 +13,29 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.woff2': 'font/woff2',
 };
 
-const root = resolve(process.argv[2] ?? 'app');
-const base = process.argv[3] ?? '/';
-const port = Number(process.argv[4] ?? process.env.PORT ?? 4173);
+/**
+ * A server for the files in `folder`, at the path `base`. `change(name, body)` can return another body for a
+ * file, or a body for one that doesn't exist. The browser tests use it.
+ */
+export function fileServer(folder, base = '/', change = (name, body) => body) {
+  const root = resolve(folder);
+  return createServer(async (request, response) => {
+    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const wanted = path.startsWith(base) ? path.slice(base.length) : null;
+    const name = wanted === '' || wanted?.endsWith('/') ? `${wanted}index.html` : wanted;
+    const file = resolve(root, name ?? 'not-found');
+    const inside = name !== null && file.startsWith(root + sep);
+    const body = inside ? change(name, await readFile(file).catch(() => null)) : null;
+    if (body === null) response.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+    else response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' }).end(body);
+  });
+}
 
-createServer(async (request, response) => {
-  const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-  const wanted = path.startsWith(base) ? path.slice(base.length) : null;
-  const file = resolve(root, wanted === '' || wanted?.endsWith('/') ? `${wanted}index.html` : wanted ?? 'not-found');
-  try {
-    if (wanted === null || !file.startsWith(root + sep)) throw new Error('outside the folder');
-    const body = await readFile(file);
-    response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
-    response.end(body);
-  } catch {
-    response.writeHead(404, { 'content-type': 'text/plain' });
-    response.end('Not found');
-  }
-}).listen(port, 'localhost', () => console.log(`TeamTime is at http://localhost:${port}${base}`));
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const base = process.argv[3] ?? '/';
+  const port = Number(process.argv[4] ?? process.env.PORT ?? 4173);
+  fileServer(process.argv[2] ?? 'app', base).listen(port, 'localhost', () => console.log(`TeamTime is at http://localhost:${port}${base}`));
+}

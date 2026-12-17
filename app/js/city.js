@@ -15,17 +15,34 @@ const MINUTES = 15;
 const ROOF = 14;
 const MOST_FLOORS = 10;
 
-// Tall windows get taller floors, so the skyline fills the panel.
+// Tall windows get taller floors, so the skyline fills the panel. Small laptops get lower ones, so the totals still fit.
 const tall = globalThis.matchMedia('(min-width: 960px) and (min-height: 840px)');
+const low = globalThis.matchMedia('(min-width: 960px) and (max-height: 649px)');
 let FLOOR;
 let PANE_HEIGHT;
 
+/** The height of a floor and its windows. */
+function floorSize() {
+  if (tall.matches) return [18, 13];
+  return low.matches ? [9.5, 6] : [12, 8];
+}
+
 /** Only one skyline is on screen at a time, so a new listener replaces the last one. */
-export function onTallChange(redraw) {
+export function onFloorChange(redraw) {
   tall.onchange = redraw;
+  low.onchange = redraw;
 }
 
 const floors = (minutes) => Math.ceil(minutes / 60);
+const isWaiting = (d) => !d.off && d.plan > 0 && !d.target;
+
+/** A day in a few words, for pointing at its building. */
+function tipOf(d, today) {
+  if (d.off && !d.worked) return dayOffName(d.off);
+  if (isWaiting(d)) return t('beforeStart');
+  if (!d.target) return d.worked ? duration(d.worked) : t('noPlan');
+  return d.day > today ? `${duration(d.target)} ${t('planned')}` : `${duration(d.worked)} ${t('of', { h: duration(d.target) })}`;
+}
 
 /** The minutes a day's building has windows for: planned ones, and extra ones above the roof line. */
 function sizeOf(d) {
@@ -40,8 +57,7 @@ function measure(days) {
   const tallest = Math.max(...days.map(sizeOf).map(({ planned, extraRoom }) => floors(planned) + floors(extraRoom)));
   // A quarter floor is left for the roof line.
   const squeeze = tallest > MOST_FLOORS ? (MOST_FLOORS - 0.25) / tallest : 1;
-  FLOOR = (tall.matches ? 18 : 12) * squeeze;
-  PANE_HEIGHT = (tall.matches ? 13 : 8) * squeeze;
+  [FLOOR, PANE_HEIGHT] = floorSize().map((height) => height * squeeze);
 }
 
 const rect = (x, y, width, height, cls) => svg('rect', { x, y, width, height, class: cls });
@@ -114,16 +130,14 @@ export function city(days, { today, onpick } = {}) {
   measure(days);
   return h('div', { class: 'city', role: 'group', 'aria-label': t('yourWeek') }, days.map((d) => {
     const empty = !d.worked && !d.running && (d.off || !d.plan);
-    const waiting = !d.off && d.plan > 0 && !d.target;
-    const tip = d.off && !d.worked ? dayOffName(d.off) : `${duration(d.worked)} ${d.target ? t('of', { h: duration(d.target) }) : ''}`;
     const inside = [
       empty ? park(d.off) : building(d),
       h('span', { class: 'lot-day', 'aria-hidden': 'true' }, h('span', {}, weekdayShort(d.day))),
-      onpick && h('span', { class: 'tip', 'aria-hidden': 'true' }, tip),
+      onpick && h('span', { class: 'tip', 'aria-hidden': 'true' }, tipOf(d, today)),
     ];
-    const props = { class: 'lot', 'data-today': d.day === today, 'data-waiting': waiting };
+    const props = { class: 'lot', 'data-today': d.day === today, 'data-waiting': isWaiting(d) };
     return onpick
-      ? h('button', { ...props, type: 'button', id: `lot-${d.day}`, 'aria-label': describeDay(d), onclick: () => onpick(d.day) }, inside)
+      ? h('button', { ...props, type: 'button', id: `lot-${d.day}`, 'aria-label': describeDay(d, today), onclick: () => onpick(d.day) }, inside)
       : h('div', props, inside);
   }));
 }
@@ -139,7 +153,12 @@ const rand = (seed) => {
 /** Moon, sun, stars, clouds and far-off buildings behind the skyline. */
 export function scenery() {
   const next = rand(11);
-  const stars = Array.from({ length: 26 }, () => svg('circle', { cx: next() * 400, cy: next() * 230, r: 0.7 + next() * 1.1 }));
+  // Around the words and the time, never behind them.
+  const stars = [];
+  while (stars.length < 24) {
+    const [cx, cy, r] = [next() * 400, next() * 290, 0.7 + next() * 1.1];
+    if (cx > 270 || cy < 12 || cy > 225) stars.push(svg('circle', { cx, cy, r }));
+  }
   let x = 0;
   let far = 'M0 120';
   while (x < 1200) {
@@ -156,9 +175,9 @@ export function scenery() {
     'div',
     { class: 'scenery', 'aria-hidden': 'true' },
     svg('svg', { class: 'stars', viewBox: '0 0 400 300', preserveAspectRatio: 'xMidYMin slice' }, stars),
-    svg('svg', { class: 'clouds', viewBox: '0 0 400 300', preserveAspectRatio: 'xMaxYMin slice' }, cloud(250, 150, 1), cloud(318, 196, 0.7)),
     h('span', { class: 'moon' }),
     h('span', { class: 'sun' }),
+    svg('svg', { class: 'clouds', viewBox: '0 0 160 80' }, cloud(84, 44, 1), cloud(16, 20, 0.6)),
     svg('svg', { class: 'far', viewBox: '0 0 1200 120', preserveAspectRatio: 'xMinYMax slice' }, svg('path', { d: `${far}V120z` })),
   );
 }

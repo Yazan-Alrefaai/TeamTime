@@ -1,7 +1,7 @@
 // The panel that is always there: the running clock, the switch, the skyline and the two totals.
 
 import { dayOf, monthRange, weekRange } from './dates.js';
-import { city, onTallChange, scenery } from './city.js';
+import { city, onFloorChange, scenery } from './city.js';
 import { DAY_MINUTES, daysIn, sumUp, withFreeTime } from './hours.js';
 import { brand, h, icon, meter } from './ui.js';
 import { dayOffName, duration, fullDay, standing, t, timeOfDay, weekdayName } from './words.js';
@@ -76,7 +76,7 @@ export function createClock(app) {
       h(
         'div',
         { class: 'controls' },
-        h('button', { type: 'button', class: 'switch', id: 'switch', onclick: () => app.toggleClock() }, h('span', { class: 'knob' }), label),
+        h('button', { type: 'button', class: 'switch', id: 'switch', onclick: (e) => app.toggleClock(e) }, h('span', { class: 'knob' }), label),
         // For hours the clock missed: a forgotten start, a forgotten stop, or a time to correct.
         h('button', { type: 'button', class: 'fix-day', id: 'fix-day', onclick: () => app.openDay(app.state.active?.day ?? dayOf(app.now)) }, icon('pencil'), t('editToday')),
       ),
@@ -95,6 +95,7 @@ export function createClock(app) {
     const text = `${Math.floor(total / 3600)}:${pad(Math.floor(total / 60) % 60)}`;
     main.textContent = text;
     seconds.textContent = active && running < most ? `:${pad(total % 60)}` : '';
+    el.dataset.beat = running % 2 ? 'off' : 'on';
     const title = active ? `${text} TeamTime` : 'TeamTime';
     if (document.title !== title) document.title = title;
   }
@@ -122,6 +123,6 @@ export function createClock(app) {
     tick();
   }
 
-  onTallChange(refresh);
+  onFloorChange(refresh);
   return { el, refresh, tick };
 }

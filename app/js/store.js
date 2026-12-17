@@ -185,11 +185,12 @@ export function createStore(storage) {
       state = null;
       tell();
     },
-    /** Pick up a change made in another window. */
+    /** Pick up a change made in another window. Returns false if it wasn't to this data. */
     reload(key) {
-      if (key !== null && key !== KEY) return;
+      if (key !== null && key !== KEY) return false;
       state = read();
       tell();
+      return true;
     },
     subscribe(listener) { listeners.add(listener); },
   };

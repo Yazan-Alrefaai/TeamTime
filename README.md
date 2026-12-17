@@ -57,18 +57,28 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 ## Using TeamTime
 
 - **Start work / Stop work** is the big button. You can close TeamTime while you work: the clock keeps counting.
-- **Week** shows each day's hours next to its plan. **Month** shows the whole month, with a total for each week.
+- **Week** shows each day's hours next to its plan. **Month** shows what you've worked, what's still to work and about how much that is a day, your free hours, and a calendar with a total for each week.
 - **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick). For today, click **Edit today's hours** under the big button.
 - **Forgot to start?** Press **Start work**, click **Edit today's hours** and change the start time to when you arrived. If you've already left, use **Add hours** there instead.
+- **Forgot a whole day?** Click it. Once TeamTime knows your hours from three days, it offers your usual start and that day's planned hours, for example **Use 9:00 AM – 5:00 PM, your usual hours**.
 - **Forgot to stop?** Click **Edit today's hours** and type the time you left in the empty box after the start time. The clock stops at that time. TeamTime also asks what time you left when the clock has run for 12 hours, or 3 hours past the day's plan if that's later, and can suggest the time TeamTime was last open. A clock left running for days counts as 24 hours at most until you answer.
-- **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too: the page shows how many vacation days you've used this year and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
-- **Your rules:** your planned hours, vacation days a year and free hours a month are in **Settings**.
+- **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for a few seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same.
+- **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too: the page shows how many vacation days you've taken this year, how many are coming up and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
+- **Your rules:** your planned hours, vacation days a year, free hours a month and the holidays your office takes are in **Settings**.
+- **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
 - **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals.
 - **Language:** English or Arabic, in Settings.
 
-Eid dates come from the Umm al-Qura calendar. The announced date can be a day earlier or later. When it is, move the holiday in **Days off**.
+Eid dates come from the Umm al-Qura calendar. The announced date can be a day earlier or later. When it is, choose the holiday in **Days off** and correct its dates.
 
 ![The month page: hours for each day and a total for each week](docs/month.png)
+
+### If a reminder doesn't come
+
+- TeamTime has to be open. Its window can be minimized or behind others.
+- Windows or macOS may be hiding notifications: check that they're on for your browser or TeamTime, and that **Do not disturb** or a **Focus** is off.
+- Browsers put pages to sleep that you haven't used for a while. Edge and Chrome try not to do that to pages that send notifications. If it still happens, open the browser's performance settings and add TeamTime to the sites that always stay active.
+- On phones there are no reminders, because a phone stops apps that aren't on the screen.
 
 ## How hours are counted
 
@@ -180,12 +190,22 @@ TeamTime is plain HTML, CSS and JavaScript, with no packages to install. You nee
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the app from `app/` at http://localhost:4173. There's no offline copy, so changes show at once. |
-| `npm test` | Runs the tests. |
+| `npm test` | Tests the calculations, in about a second. |
+| `npm run test:browser` | Tests the app in a real browser, in a few minutes. It needs Edge or Chrome on the computer and nothing else. |
 | `npm run build` | Builds the published version into `dist/`. |
 | `npm run preview` | Builds, then serves `dist/` at http://localhost:4174/TeamTime/, the way GitHub Pages does. |
 
 - `app/js/hours.js` counts the hours. `app/js/daysoff.js` works out festivals and days off. `app/js/xlsx.js` writes the Excel file. `app/js/strings.js` has all the English and Arabic text.
 - `scripts/build.mjs` gives each build a version number and a checksum for every file. The app keeps a full copy for offline use, and switches to a new version only after all of it has downloaded and matched its checksums.
+
+The browser tests are in `tests/browser/`. They start a hidden browser with an empty profile, so your own hours and settings aren't touched.
+
+- `flows.spec.js` does what people do: start, stop, correct, undo, plan days off, export, back up, share.
+- `layout.spec.js` looks at every page and dialog at window sizes from a phone to a large screen, and in windows enlarged up to 400%, in both languages. It fails if anything is cut off, covered or out of view.
+- `accessibility.spec.js` checks names for screen readers, contrast in light and dark, the keyboard, sizes of controls, reduced motion and Windows' High Contrast mode.
+- `offline.spec.js` tests the built app without a connection, and how it updates.
+
+Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW` (for example `6`) makes pages that many times slower. A test that fails leaves a picture of the page in `tests/browser/failed/`. On GitHub the tests run on Linux before anything is published, and also on Windows and a Mac.
 
 ## بالعربية
 
@@ -203,11 +223,15 @@ TeamTime is plain HTML, CSS and JavaScript, with no packages to install. You nee
 
 **أيقونة على سطح المكتب في ويندوز:** ابحث عن TeamTime في قائمة «ابدأ» ضمن كل التطبيقات، واسحبه إلى سطح المكتب.
 
-**نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العداد عنده.
+**نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العدّاد عنده. وإذا نسيت يومًا كاملًا، فاختره من صفحة «الأسبوع» أو «الشهر»، وسيقترح عليك TeamTime ساعاتك المعتادة بعد أن يعرفها من ثلاثة أيام.
 
-**الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، وتعرض صفحة «العطل» ما استخدمته وما تبقى لك. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي.
+**أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك.
 
-**لأي شركة:** يضبط كل شخص ساعاته وإجازاته والأعياد التي يعطلها مكتبه بنفسه. وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام».
+**التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف.
+
+**الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، وتعرض صفحة «العطل» ما أخذته وما هو قادم وما تبقى لك. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي.
+
+**لأي شركة:** يضبط كل شخص ساعاته وإجازاته والعطل التي يأخذها مكتبه من «الإعدادات». وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام».
 
 **شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
 

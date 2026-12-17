@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FESTIVALS } from '../app/js/daysoff.js';
 import { STRINGS } from '../app/js/strings.js';
-import { countDays, dateRange, duration, fullDay, setLanguage, standing, timeOfDay } from '../app/js/words.js';
+import {
+  countDays, countWorkdays, dateRange, describeDay, duration, fullDay, setLanguage, standing, timeOfDay,
+} from '../app/js/words.js';
 
 const placeholders = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
 
@@ -51,4 +53,18 @@ test('Arabic texts use Latin digits and Levantine month names', () => {
   assert.equal(countDays(2), 'يومين');
   assert.equal(countDays(3), '3 أيام');
   assert.equal(countDays(11), '11 يومًا');
+});
+
+test('every kind of day is described in words, for people who can’t see its building or its bar', () => {
+  setLanguage('en', 'en-GB');
+  const today = '2026-12-17';
+  const d = (changes) => plain(describeDay({ day: '2026-12-16', worked: 0, plan: 480, target: 480, off: null, running: null, ...changes }, today));
+  assert.equal(d({ worked: 450 }), 'Wednesday 16 December: 7h 30m of 8h');
+  assert.equal(d({ day: '2026-12-20' }), 'Sunday 20 December: 8h planned');
+  assert.equal(d({ target: 0 }), 'Wednesday 16 December: before you started');
+  assert.equal(d({ plan: 0, target: 0 }), 'Wednesday 16 December: no work planned');
+  assert.equal(d({ plan: 0, target: 0, worked: 120 }), 'Wednesday 16 December: 2h, no work planned');
+  assert.equal(d({ target: 0, off: { kind: 'sick' } }), 'Wednesday 16 December: Sick day');
+  assert.equal(countWorkdays(1), '1 workday');
+  assert.equal(countWorkdays(8), '8 workdays');
 });

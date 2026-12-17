@@ -2,7 +2,7 @@
 
 import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
-import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry } from './hours.js';
+import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
 import { button, choice, field, h, icon, openDialog, toast } from './ui.js';
@@ -31,17 +31,36 @@ export function openDay(app, day) {
   const kindLabel = (k) => (usual && usual.kind === k ? dayOffName(usual) : t(k));
 
   const list = h('div', { class: 'entries' });
+  const sum = h('p', { class: 'entries-sum', 'aria-live': 'polite' });
   const activeError = h('p', { class: 'error', role: 'alert' });
   const toEntries = () => rows.map((r) => toEntry(fromClock(r.start), fromClock(r.end)));
+  const isWhole = (e) => e.in != null && e.out != null && e.out !== e.in;
+
+  /** Several times on one day are added up, so nobody has to. */
+  function addUp() {
+    const stopped = active ? [toEntry(fromClock(activeStart), fromClock(activeEnd))] : [];
+    const whole = [...toEntries(), ...stopped].filter(isWhole);
+    sum.textContent = whole.length > 1 ? t('dayTotal', { h: duration(whole.reduce((all, e) => all + e.out - e.in, 0)) }) : '';
+  }
 
   function drawRow(row) {
     const result = h('span', { class: 'entry-length' });
+    const remove = h('button', {
+      type: 'button',
+      class: 'arrow',
+      'aria-label': t('remove'),
+      onclick: () => {
+        rows = rows.filter((r) => r !== row);
+        draw();
+      },
+    }, icon('trash'));
     row.error = h('p', { class: 'error', role: 'alert' });
     const measure = () => {
       const e = toEntry(fromClock(row.start), fromClock(row.end));
-      const complete = e.in != null && e.out != null && e.out !== e.in;
-      result.textContent = complete ? duration(e.out - e.in) + (e.out > DAY_MINUTES ? `, ${t('nextDay')}` : '') : '';
+      remove.hidden = rows.length === 1 && !row.start && !row.end;
+      result.textContent = isWhole(e) ? duration(e.out - e.in) + (e.out > DAY_MINUTES ? `, ${t('nextDay')}` : '') : '';
       row.error.textContent = '';
+      addUp();
     };
     measure();
     row.input = timeInput(row.start, t('startTime'), (v) => { row.start = v; measure(); });
@@ -52,15 +71,7 @@ export function openDay(app, day) {
       h('span', { 'aria-hidden': 'true' }, '–'),
       timeInput(row.end, t('endTime'), (v) => { row.end = v; measure(); }),
       result,
-      h('button', {
-        type: 'button',
-        class: 'arrow',
-        'aria-label': t('remove'),
-        onclick: () => {
-          rows = rows.filter((r) => r !== row);
-          draw();
-        },
-      }, icon('trash')),
+      remove,
       row.error,
     );
   }
@@ -71,8 +82,9 @@ export function openDay(app, day) {
       const length = h('span', { class: 'entry-now' });
       const measure = () => {
         const e = toEntry(fromClock(activeStart), fromClock(activeEnd));
-        length.textContent = e.in != null && e.out != null && e.out !== e.in ? duration(e.out - e.in) : t('stillRunning');
+        length.textContent = isWhole(e) ? duration(e.out - e.in) : t('stillRunning');
         activeError.textContent = '';
+        addUp();
       };
       measure();
       list.append(
@@ -88,8 +100,25 @@ export function openDay(app, day) {
         h('p', { class: 'note' }, t('stopEarlier')),
       );
     }
+    addUp();
   }
   draw();
+
+  const planned = planOn(state.plans, day);
+
+  /** A day nobody recorded is one click: the person's usual start, for as long as the day's plan. */
+  function usualHours() {
+    const start = usualStart(state, day);
+    const end = start + planned;
+    if (rows[0]?.start !== '' || kind !== 'work' || !planned || start === null || msAt(day, end) > now) return null;
+    const offer = button(t('useUsual', { start: timeOfDay(start), end: timeOfDay(end) }), () => {
+      rows = [{ start: toClock(start), end: toClock(end) }];
+      draw();
+      offer.remove();
+      rows[0].input.focus();
+    }, { id: 'use-usual' });
+    return offer;
+  }
 
   function submit() {
     rows = rows.filter((r) => r.start || r.end);
@@ -111,7 +140,7 @@ export function openDay(app, day) {
       rows[rowProblems.findIndex(Boolean)]?.input.focus();
       return false;
     }
-    return app.update((s) => {
+    return app.change(t('daySaved', { day: fullDay(day) }), (s) => {
       if (checked.length) s.days[day] = checked.sort((a, b) => a.in - b.in);
       else delete s.days[day];
       if (stopped) s.active = null;
@@ -121,18 +150,17 @@ export function openDay(app, day) {
     });
   }
 
-  const planned = planOn(state.plans, day);
   openDialog({
     title: fullDay(day),
     subtitle: planned ? `${duration(planned)} ${t('planned')}` : t('noPlan'),
     body: [
       isFuture
         ? h('p', { class: 'note' }, t('notYet'))
-        : h('fieldset', {}, h('legend', {}, t('hoursTitle')), list, button(t('addHours'), () => {
+        : h('fieldset', {}, h('legend', {}, t('hoursTitle')), list, sum, h('div', { class: 'buttons' }, usualHours(), button(t('addHours'), () => {
           rows.push({ start: '', end: '' });
           draw();
           rows.at(-1).input.focus();
-        }, { iconName: 'plus' })),
+        }, { iconName: 'plus', id: 'add-hours' }))),
       choice('day-kind', t('dayIs'), [
         ['work', t('normalDay')],
         ...['holiday', 'vacation', 'sick'].map((k) => [k, kindLabel(k), k]),
@@ -164,9 +192,9 @@ export function openDayOff(app, entry) {
       last.focus();
       return false;
     }
-    if (shared) return app.changeHoliday(entry.key, dates);
+    if (shared) return app.changeHoliday(entry, dates);
     const next = { id: saved?.id ?? Math.random().toString(36).slice(2), name: name.value.trim(), kind, ...dates, yearly: yearly.checked };
-    return app.update((s) => {
+    return app.change(t('offSaved', { name: dayOffName(next) }), (s) => {
       s.daysOff = saved ? s.daysOff.map((d) => (d.id === saved.id ? next : d)) : [...s.daysOff, next];
     });
   }
@@ -175,8 +203,8 @@ export function openDayOff(app, entry) {
     label: t(shared ? 'notThisYear' : 'remove'),
     cls: 'btn-danger-quiet',
     run: () => (shared
-      ? app.changeHoliday(entry.key, null)
-      : app.update((s) => { s.daysOff = s.daysOff.filter((d) => d.id !== saved.id); })),
+      ? app.changeHoliday(entry, null)
+      : app.change(t('offRemoved', { name: dayOffName(saved) }), (s) => { s.daysOff = s.daysOff.filter((d) => d.id !== saved.id); })),
   };
   const dialog = openDialog({
     title: shared ? dayOffName(entry) : t(entry ? 'editDaysOff' : 'addDaysOff'),
@@ -189,7 +217,7 @@ export function openDayOff(app, entry) {
       error,
       !shared && h('label', { class: 'check' }, yearly, h('span', {}, t('everyYear'))),
       entry?.changed && button(t('usualDates'), () => {
-        app.changeHoliday(entry.key, undefined);
+        app.changeHoliday(entry, undefined);
         dialog.close();
       }),
     ],
@@ -214,7 +242,8 @@ export function openForgotten(app, { oncancel }) {
   const measure = () => {
     const e = entry();
     error.textContent = '';
-    result.textContent = e.out != null && e.out !== e.in ? duration(e.out - e.in) + (e.out > DAY_MINUTES ? `, ${t('nextDay')}` : '') : '';
+    const added = e.out != null && e.out !== e.in && t('willAdd', { h: duration(e.out - e.in), day: fullDay(active.day) });
+    result.textContent = [added, added && e.out > DAY_MINUTES && t('leftNextDay')].filter(Boolean).join(' ');
   };
   input.addEventListener('input', measure);
   measure();

@@ -21,6 +21,12 @@ test('vacation days: only days with planned hours count', () => {
   assert.equal(vacationDaysUsed(state, TEAM, 2027), 0);
 });
 
+test('vacation days: the ones taken so far, apart from the ones coming up', () => {
+  const state = stateWith({ daysOff: [vacation('2026-12-06', '2026-12-12')] });
+  assert.equal(vacationDaysUsed(state, TEAM, 2026, '2026-12-05'), 0);
+  assert.equal(vacationDaysUsed(state, TEAM, 2026, '2026-12-08'), 3);
+});
+
 test('vacation days: holidays, sick days and workdays inside a vacation cost nothing', () => {
   const team = { ...TEAM, holidays: [{ name: 'Office closed', from: '2026-12-08', to: '2026-12-08' }] };
   const state = stateWith({

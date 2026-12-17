@@ -1,7 +1,7 @@
 // The first screen: the person's week, time off, holidays and name, with the skyline as a live preview.
 
 import { addDays, dayOf, weekRange, weekday } from './dates.js';
-import { city, onTallChange, scenery } from './city.js';
+import { city, onFloorChange, scenery } from './city.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import { brand, button, choice, field, h } from './ui.js';
 import { languages, listOf, t } from './words.js';
@@ -25,7 +25,7 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, begin, res
     skyline.replaceChildren(city(days));
   }
   drawWeek();
-  onTallChange(drawWeek);
+  onFloorChange(drawWeek);
 
   const name = h('input', {
     type: 'text', id: 'name', value: draft.name, maxlength: 80, autocomplete: 'given-name', oninput: (e) => { draft.name = e.target.value; },
@@ -60,12 +60,16 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, begin, res
           fromLink.holidays.length > 0 && ` ${t('linkHolidays', { names: listOf(fromLink.holidays) })}`,
         ),
       ),
-      choice('lang', t('language'), Object.entries(languages), draft.lang, (lang) => { draft.lang = lang; redraw(); }),
+      h(
+        'div',
+        { class: 'setup-top' },
+        choice('lang', t('language'), Object.entries(languages), draft.lang, (lang) => { draft.lang = lang; redraw(); }),
+        button(t('haveBackup'), restore, { id: 'restore-backup' }),
+      ),
       h(
         'div',
         { class: 'group' },
-        h('h2', {}, t('setupHours')),
-        planEditor(draft.plans[0].minutes, draft.weekStart, (minutes) => {
+        planEditor(h('h2', {}, t('setupHours')), draft.plans[0].minutes, draft.weekStart, (minutes) => {
           draft.plans[0].minutes = minutes;
           drawWeek();
         }),
@@ -80,8 +84,12 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, begin, res
         { class: 'group' },
         h('h2', {}, t('timeOff')),
         h('p', { class: 'note' }, t('setupTimeOff')),
-        vacationField(draft.vacationDays, (days) => { draft.vacationDays = days; }),
-        freeTimeField(draft.freeMinutes, (minutes) => { draft.freeMinutes = minutes; }),
+        h(
+          'div',
+          { class: 'fields' },
+          vacationField(draft.vacationDays, (days) => { draft.vacationDays = days; }),
+          freeTimeField(draft.freeMinutes, (minutes) => { draft.freeMinutes = minutes; }),
+        ),
       ),
       h(
         'div',
@@ -93,12 +101,13 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, begin, res
           else delete draft.festivals[id];
         }),
       ),
-      field(t('nameOptional'), name),
+      h('div', { class: 'group' }, field(t('nameOptional'), name)),
+      // Everything above is filled in already, so the way on is always in view.
       h(
         'div',
-        { class: 'buttons' },
+        { class: 'begin' },
+        h('p', { class: 'note' }, t('changeLater')),
         h('button', { type: 'submit', class: 'btn btn-main btn-large', id: 'begin' }, t('begin')),
-        button(t('haveBackup'), restore, { id: 'restore-backup' }),
       ),
     )),
   ];

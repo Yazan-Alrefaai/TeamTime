@@ -3,43 +3,80 @@
 import { addDays, dayOf, fullYear, isDay, makeDay, monthRange, weekRange, yearOf } from './dates.js';
 import { listDaysOff } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
-import { changePlan, daysIn, sumUp, vacationDaysUsed, withFreeTime } from './hours.js';
+import {
+  averageDay, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, withFreeTime,
+} from './hours.js';
 import { rulesLink, rulesOf } from './rules.js';
 import { button, choice, field, h, icon, meter, toast } from './ui.js';
 import {
-  countDays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages, monthName,
-  standing, t, timeOfDay, weekdayName, weekdayShort,
+  countDays, countWorkdays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages,
+  monthName, standing, t, timeOfDay, weekdayName, weekdayShort,
 } from './words.js';
 
 const offTag = (off) => h('span', { class: `tag tag-${off.kind}` }, icon(off.kind), dayOffName(off));
 
-/** Title with arrows to step through weeks or months, a way back to the current one, and the page's own actions. */
-function stepper(title, step, isCurrent, labels, ...actions) {
+/**
+ * The same top for every page: its title, and its own buttons at the other end. Weeks and months also get arrows.
+ * Those come first, so they stay in place under the mouse while the title changes length.
+ */
+function pageHead(title, { step, isCurrent = true, labels } = {}, ...actions) {
   return h(
     'header',
-    { class: 'stepper' },
-    h('button', { type: 'button', class: 'arrow', id: 'step-back', 'aria-label': labels.previous, onclick: () => step(-1) }, icon('previous')),
-    h('h2', { id: 'view-title', 'aria-live': 'polite' }, title),
-    h('button', { type: 'button', class: 'arrow', id: 'step-on', 'aria-label': labels.next, onclick: () => step(1) }, icon('next')),
-    h('div', { class: 'stepper-actions' }, !isCurrent && button(labels.current, () => step(0), { id: 'step-now' }), actions),
+    { class: 'page-head' },
+    step && h(
+      'div',
+      { class: 'arrows' },
+      h('button', { type: 'button', class: 'arrow', id: 'step-back', 'aria-label': labels.previous, onclick: () => step(-1) }, icon('previous')),
+      h('button', { type: 'button', class: 'arrow', id: 'step-on', 'aria-label': labels.next, onclick: () => step(1) }, icon('next')),
+    ),
+    h('h2', { id: 'view-title', 'aria-live': step && 'polite' }, title),
+    h('div', { class: 'page-actions' }, !isCurrent && button(labels.current, () => step(0), { id: 'step-now' }), actions),
   );
 }
 
 /** A figure with its label, and what it's out of, a bar or a note when there is one. */
-function stat(label, value, { of, bar, note, cls = '' } = {}) {
+function stat(label, value, { of, bar, note } = {}) {
   return h(
     'div',
-    { class: `stat ${cls}` },
+    { class: 'stat' },
     h('p', { class: 'stat-label' }, label),
     h('p', { class: 'stat-value' }, h('b', {}, value), of && h('span', {}, t('of', { h: of }))),
-    bar && meter(...bar),
+    bar,
     note && h('p', { class: 'stat-note' }, note),
   );
 }
 
 // Week
 
-function dayRow(app, d, today) {
+/**
+ * Planned and worked hours as a bar, on one scale for the whole week, so a long day has a long bar. Hours over the
+ * plan come after a gap, like the extra floors above a building's roof line.
+ */
+function dayBar(d, longest) {
+  const extra = Math.max(0, d.worked - d.target);
+  const size = (minutes) => `${(minutes / longest) * 100}%`;
+  return h(
+    'span',
+    { class: 'bar', 'aria-hidden': 'true' },
+    d.target > 0 && h('span', { class: 'bar-plan', vars: { '--size': size(d.target), '--fill': Math.min(1, d.worked / d.target) } }),
+    extra > 0 && h('span', { class: 'bar-extra', vars: { '--size': size(extra) } }),
+  );
+}
+
+/** What a day's hours are out of. Once they can't change by themselves any more, also how far over or under that is. */
+function dayPlan(d, today, started) {
+  const plan = duration(d.target);
+  if (!started) return h('span', {}, `${plan} ${t('planned')}`);
+  const balance = dayBalance(d, today);
+  if (!balance || !d.worked) return h('span', {}, t('of', { h: plan }));
+  return [
+    h('span', { class: 'row-compared' }, t(balance > 0 ? 'dayOver' : 'dayUnder', { h: duration(Math.abs(balance)), plan })),
+    // Phones have no room for more.
+    h('span', { class: 'row-of' }, t('of', { h: plan })),
+  ];
+}
+
+function dayRow(app, d, today, longest) {
   const times = d.entries.map((e) => `${timeOfDay(e.in)} – ${timeOfDay(e.out)}`);
   if (d.running) times.push(`${timeOfDay(d.running.in)} – ${t('now')}`);
   let status = null;
@@ -58,14 +95,10 @@ function dayRow(app, d, today) {
       'span',
       { class: 'row-body' },
       h('span', { class: 'row-times' }, times.map((text) => h('span', {}, text)), status),
-      d.target > 0 && meter(d.worked, d.target),
+      (d.target > 0 || d.worked > 0) && dayBar(d, longest),
     ),
-    h(
-      'span',
-      { class: 'row-hours' },
-      started && h('b', {}, duration(d.worked)),
-      d.target > 0 && h('span', {}, started ? t('of', { h: duration(d.target) }) : `${duration(d.target)} ${t('planned')}`),
-    ),
+    h('span', { class: 'row-hours' }, started && h('b', {}, duration(d.worked)), d.target > 0 && dayPlan(d, today, started)),
+    icon('next', 'row-more'),
   ));
 }
 
@@ -75,28 +108,32 @@ export function weekView(app) {
   const { from, to } = weekRange(app.weekDay ?? today, state.weekStart);
   const days = daysIn(state, team, from, to, now);
   const total = sumUp(days, today);
-  const isCurrent = from <= today && today <= to;
+  const longest = Math.max(1, ...days.map((d) => Math.max(d.worked, d.target)));
+  const counts = total.worked > 0 || total.target > 0;
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
-    notices(app),
-    stepper(dateRange(from, to, yearOf(today)), (by) => app.go({ weekDay: by ? addDays(from, by * 7) : null }), isCurrent, {
-      previous: t('previousWeek'), next: t('nextWeek'), current: t('goThisWeek'),
+    backupNotice(app),
+    pageHead(dateRange(from, to, yearOf(today)), {
+      step: (by) => app.go({ weekDay: by ? addDays(from, by * 7) : null }),
+      isCurrent: from <= today && today <= to,
+      labels: { previous: t('previousWeek'), next: t('nextWeek'), current: t('goThisWeek') },
     }),
     h(
       'div',
       { class: 'card' },
-      h('ol', { class: 'rows' }, days.map((d) => dayRow(app, d, today))),
+      h('ol', { class: 'rows' }, days.map((d) => dayRow(app, d, today, longest))),
       h(
         'div',
         { class: 'total' },
-        h('span', {}, t('total')),
-        h('span', { class: 'total-standing' }, from <= today && standing(total, to < today)),
-        h('span', { class: 'row-hours' }, h('b', {}, duration(total.worked)), h('span', {}, t('of', { h: duration(total.target) }))),
+        h('b', {}, t('total')),
+        h('span', { class: 'row-body' }, counts && from <= today && h('span', { class: 'total-standing' }, standing(total, to < today)), counts && meter(total.worked, total.target)),
+        h('span', { class: 'row-hours' }, h('b', {}, duration(total.worked)), total.target > 0 && h('span', {}, t('of', { h: duration(total.target) }))),
       ),
     ),
     total.saved > 0 && h('p', { class: 'note' }, t('savedWeek', { h: duration(total.saved) })),
     h('p', { class: 'note' }, t('chooseDay')),
+    installPlace(app, () => !app.installDismissed() && installOffer(app, app.dismissInstall)),
   );
 }
 
@@ -104,21 +141,25 @@ export function weekView(app) {
 
 function monthCell(app, d, today, month) {
   const started = d.worked > 0 || d.running || (d.day < today && d.target > 0);
+  let inside = null;
+  if (started) inside = [h('span', { class: 'cell-hours' }, hoursMinutes(d.worked)), d.target > 0 && meter(d.worked, d.target)];
+  else if (d.off) inside = h('span', { class: 'cell-name' }, dayOffName(d.off));
+  else if (d.target) inside = h('span', { class: 'cell-hours cell-planned' }, hoursMinutes(d.target));
   return h(
     'button',
     {
       type: 'button',
       class: 'cell',
       id: `cell-${d.day}`,
-      'aria-label': describeDay(d),
+      'aria-label': describeDay(d, today),
       'data-today': d.day === today,
       'data-outside': d.day < month.from || d.day > month.to,
-      'data-off': Boolean(d.off),
+      'data-off': d.off?.kind,
+      'data-free': !inside,
       onclick: () => app.openDay(d.day),
     },
     h('span', { class: 'cell-day' }, dayNumber(d.day), d.off && icon(d.off.kind)),
-    h('span', { class: 'cell-hours' }, started && hoursMinutes(d.worked)),
-    started && d.target > 0 && meter(d.worked, d.target),
+    inside,
   );
 }
 
@@ -140,6 +181,28 @@ function monthWeek(app, week, today, month) {
   );
 }
 
+/** What is left to do in a month that isn't over, or the average day of one that is. */
+function monthAhead(days, today, isOver) {
+  if (isOver) {
+    const average = averageDay(days);
+    return stat(t('averageLabel'), duration(average.minutes), { note: t('averageNote', { n: average.days }) });
+  }
+  const { left, workdays, perDay } = stillToWork(days, today);
+  const note = workdays ? t('leftNote', { days: countWorkdays(workdays), h: duration(perDay) }) : t('leftNone');
+  return stat(t('leftLabel'), duration(left), { note: left ? note : t('planDone') });
+}
+
+/** People look for a place to enter their free hours. There is none, so this says how they're used. */
+function freeHours({ free, freeUsed }, isOver) {
+  const left = free - freeUsed;
+  const unused = t(isOver ? 'freeUnused' : 'freeHow');
+  return stat(t('freeLeftLabel'), duration(left), {
+    of: duration(free),
+    bar: meter(left, free),
+    note: freeUsed ? t('freeSpent', { h: duration(freeUsed) }) : unused,
+  });
+}
+
 export function monthView(app) {
   const { state, team, now } = app;
   const today = dayOf(now);
@@ -149,72 +212,84 @@ export function monthView(app) {
   const grid = daysIn(state, team, from, to, now);
   const days = grid.filter((d) => d.day >= month.from && d.day <= month.to);
   const total = withFreeTime(sumUp(days, today), state.freeMinutes);
+  const isOver = month.to < today;
   const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7));
   const off = listDaysOff(state, team, month.from, month.to);
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
-    stepper(monthName(month.from), (by) => app.go({ monthDay: by ? addDays(by < 0 ? month.from : month.to, by) : null }), month.from <= today && today <= month.to, {
-      previous: t('previousMonth'), next: t('nextMonth'), current: t('goThisMonth'),
+    pageHead(monthName(month.from), {
+      step: (by) => app.go({ monthDay: by ? addDays(by < 0 ? month.from : month.to, by) : null }),
+      isCurrent: month.from <= today && !isOver,
+      labels: { previous: t('previousMonth'), next: t('nextMonth'), current: t('goThisMonth') },
     }, button(t('exportMonth'), () => app.exportMonth(month, days), { id: 'export', iconName: 'download' })),
     h(
       'div',
       { class: 'stats' },
       stat(t('workedLabel'), duration(total.worked), {
-        bar: [total.worked, total.target],
-        note: month.from <= today && standing(total, month.to < today),
+        of: total.target > 0 && duration(total.target),
+        bar: meter(total.worked, total.target),
+        note: month.from <= today && (total.worked > 0 || total.target > 0) && standing(total, isOver),
       }),
-      stat(t('plannedLabel'), duration(total.target)),
-      state.freeMinutes > 0 && stat(t('freeLeftLabel'), duration(total.free - total.freeUsed), { of: duration(total.free) }),
+      monthAhead(days, today, isOver),
+      state.freeMinutes > 0 && freeHours(total, isOver),
     ),
     h(
       'div',
       { class: 'card calendar-card' },
-      h('p', { class: 'note' }, t('monthCaption')),
       // Each day's own label says which weekday it is, so this row is only for the eye.
       h('div', { class: 'calendar-row calendar-head', 'aria-hidden': 'true' }, weeks[0].map((d) => h('span', {}, weekdayShort(d.day))), h('span', { class: 'week-head' }, t('week'))),
       h('ol', { class: 'calendar' }, weeks.map((week) => monthWeek(app, week, today, month))),
     ),
-    total.saved > 0 && h('p', { class: 'note' }, t('savedMonth', { h: duration(total.saved) })),
+    h('p', { class: 'note' }, t('monthCaption')),
     off.length > 0 && [
       h('h3', {}, t('daysOffThisMonth')),
       h('ul', { class: 'legend' }, off.map((d) => h('li', {}, offTag(d), h('span', {}, dateRange(d.from, d.to, yearOf(today)))))),
+      total.saved > 0 && h('p', { class: 'note' }, t('savedMonth', { h: duration(total.saved) })),
     ],
   );
 }
 
 // Days off
 
-function dayOffRow(app, d, thisYear) {
+function dayOffRow(app, d) {
   const id = encodeURIComponent(d.key);
   const freed = daysIn({ ...app.state, startDate: d.from }, app.team, d.from, d.to, app.now)
     .reduce((sum, day) => sum + day.saved, 0);
-  const dates = d.from === d.to && yearOf(d.from) === thisYear ? fullDay(d.from) : dateRange(d.from, d.to, thisYear);
+  const dates = d.from === d.to ? fullDay(d.from) : dateRange(d.from, d.to, yearOf(d.from));
   const inside = [
     h('span', { class: `sign sign-${d.kind}` }, icon(d.kind)),
     h('span', { class: 'off-name' }, h('b', {}, dayOffName(d)), h('span', {}, dates, d.source === 'team' && `, ${t('fromTeam')}`)),
   ];
   if (d.removed) {
-    return h('li', { class: 'off off-removed' }, inside, h('span', { class: 'off-side' }, t('notTaken')), button(t('putBack'), () => app.changeHoliday(d.key, undefined), { id: `back-${id}` }));
+    return h('li', { class: 'off off-removed' }, inside, h('span', { class: 'off-side' }, t('notTaken')), button(t('putBack'), () => app.changeHoliday(d, undefined), { id: `back-${id}` }));
   }
   return h('li', {}, h(
     'button',
     { type: 'button', class: 'off', id: `off-${id}`, onclick: () => (d.source === 'mark' ? app.openDay(d.from) : app.openDayOff(d)) },
     inside,
-    h('span', { class: 'off-side' }, freed > 0 ? `−${duration(freed)}` : t('noPlan')),
+    h('span', { class: 'off-side' }, freed > 0 ? t('hoursOff', { h: duration(freed) }) : t('notWorkday')),
+    icon('next', 'row-more'),
   ));
 }
 
-/** How many of the year's vacation days are used, counting ones already planned. */
-function vacationSummary(state, team, year) {
+const dayOffList = (app, list) => h('ul', { class: 'offs' }, list.map((d) => dayOffRow(app, d)));
+
+/** The year's vacation days, one block each: still free, coming up, and taken. */
+function vacationCard(state, team, today) {
+  const year = yearOf(today);
   const used = vacationDaysUsed(state, team, year);
+  const taken = vacationDaysUsed(state, team, year, today);
   const left = state.vacationDays - used;
-  return stat(t('vacationYear', { year }), String(used), {
+  const kindOf = (i) => {
+    if (i < left) return 'left';
+    return i < state.vacationDays - taken ? 'booked' : 'taken';
+  };
+  return h('div', { class: 'allowance' }, stat(t('vacationYear', { year }), String(Math.max(0, left)), {
     of: countDays(state.vacationDays),
-    bar: [used, state.vacationDays],
-    note: t(left < 0 ? 'vacationOver' : 'vacationLeft', { days: countDays(Math.abs(left)) }),
-    cls: 'allowance',
-  });
+    bar: h('span', { class: 'allowance-days', 'data-many': state.vacationDays > 30, 'aria-hidden': 'true' }, Array.from({ length: state.vacationDays }, (_, i) => h('span', { 'data-day': kindOf(i) }))),
+    note: [t('vacationSplit', { taken, booked: used - taken }), left < 0 && h('b', {}, ` ${t('vacationOver', { days: countDays(-left) })}`)],
+  }));
 }
 
 export function daysOffView(app) {
@@ -224,23 +299,19 @@ export function daysOffView(app) {
   const all = listDaysOff(state, team, makeDay(thisYear, 1, 1), addDays(today, 365), { withRemoved: true });
   const coming = all.filter((d) => d.to >= today);
   const earlier = all.filter((d) => d.to < today && d.to >= state.startDate && !d.removed);
+  const later = coming.filter((d) => yearOf(d.from) > thisYear);
+  const soon = coming.filter((d) => yearOf(d.from) <= thisYear);
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
-    state.vacationDays > 0 && vacationSummary(state, team, thisYear),
-    h('header', { class: 'view-head' }, h('h2', { id: 'view-title' }, t('comingUp')), button(t('addDaysOff'), () => app.openDayOff(null), { cls: 'btn-main', iconName: 'plus', id: 'add-off' })),
-    coming.length ? h('ul', { class: 'offs' }, coming.map((d) => dayOffRow(app, d, thisYear))) : h('p', { class: 'note' }, t('nothingComing')),
-    h('h3', {}, t('officeHolidays')),
-    h('p', { class: 'note' }, t('holidaysNote')),
-    festivalEditor(state.festivals, today, (id, days) => app.update((s) => {
-      if (days) s.festivals[id] = days;
-      else {
-        delete s.festivals[id];
-        // Switching a holiday on again starts fresh, without old edits to its dates.
-        for (const key of Object.keys(s.changes)) if (key.startsWith(`${id}@`)) delete s.changes[key];
-      }
-    })),
-    earlier.length > 0 && h('details', {}, h('summary', {}, t('earlier')), h('ul', { class: 'offs' }, earlier.map((d) => dayOffRow(app, d, thisYear)))),
+    pageHead(t('daysOff'), {}, button(t('addDaysOff'), () => app.openDayOff(null), { cls: 'btn-main', iconName: 'plus', id: 'add-off' })),
+    state.vacationDays > 0 && vacationCard(state, team, today),
+    h('h3', {}, t('comingUp')),
+    !coming.length && h('p', { class: 'note' }, t('nothingComing')),
+    soon.length > 0 && dayOffList(app, soon),
+    later.length > 0 && [h('h4', {}, String(thisYear + 1)), dayOffList(app, later)],
+    h('p', { class: 'note' }, t('holidaysFilled'), ' ', h('a', { href: '#settings', id: 'to-holidays', onclick: () => app.showNext('office-holidays') }, t('holidaysChoose'))),
+    earlier.length > 0 && h('details', {}, h('summary', {}, icon('next'), t('earlier')), dayOffList(app, earlier)),
   );
 }
 
@@ -249,68 +320,96 @@ export function daysOffView(app) {
 export function settingsView(app) {
   const { state } = app;
   const today = dayOf(app.now);
-  const plan = state.plans.at(-1).minutes;
-  const savedOn = state.lastBackup && dayOf(state.lastBackup);
   return h(
     'section',
     { class: 'settings', 'aria-labelledby': 'view-title' },
-    h('h2', { id: 'view-title', class: 'visually-hidden' }, t('settings')),
+    pageHead(t('settings')),
     h(
       'div',
       { class: 'group' },
-      h('h3', {}, t('yourWeek')),
-      planEditor(plan, state.weekStart, (minutes) => app.update((s) => {
+      planEditor(h('h3', {}, t('yourWeek')), state.plans.at(-1).minutes, state.weekStart, (minutes) => app.update((s) => {
         s.plans = changePlan(s.plans, weekRange(today, s.weekStart).from, minutes);
       })),
       h('p', { class: 'note' }, t('planNote')),
-      weekStartField(state.weekStart, (weekStart) => {
-        app.update((s) => { s.weekStart = weekStart; });
-        app.go({});
-      }),
-      field(t('countFrom'), h('input', {
-        type: 'date',
-        id: 'start-date',
-        value: state.startDate,
-        max: today,
-        onchange: (e) => {
-          const day = fullYear(e.target.value);
-          if (isDay(day) && day <= today) app.update((s) => { s.startDate = day; });
-        },
-      }), t('countNote')),
+      h(
+        'div',
+        { class: 'fields' },
+        weekStartField(state.weekStart, (weekStart) => {
+          app.update((s) => { s.weekStart = weekStart; });
+          app.go({});
+        }),
+        field(t('countFrom'), h('input', {
+          type: 'date',
+          id: 'start-date',
+          value: state.startDate,
+          max: today,
+          onchange: (e) => {
+            const day = fullYear(e.target.value);
+            if (isDay(day) && day <= today) app.update((s) => { s.startDate = day; });
+          },
+        }), t('countNote')),
+      ),
     ),
     h(
       'div',
       { class: 'group' },
       h('h3', {}, t('timeOff')),
-      vacationField(state.vacationDays, (days) => app.update((s) => { s.vacationDays = days; })),
-      freeTimeField(state.freeMinutes, (minutes) => app.update((s) => { s.freeMinutes = minutes; })),
+      h(
+        'div',
+        { class: 'fields' },
+        vacationField(state.vacationDays, (days) => app.update((s) => { s.vacationDays = days; })),
+        freeTimeField(state.freeMinutes, (minutes) => app.update((s) => { s.freeMinutes = minutes; })),
+      ),
     ),
-    shareGroup(state, today),
+    h(
+      'div',
+      { class: 'group', id: 'office-holidays', tabindex: -1, 'aria-label': t('officeHolidays') },
+      h('h3', {}, t('officeHolidays')),
+      h('p', { class: 'note' }, t('holidaysNote')),
+      festivalEditor(state.festivals, today, (id, days) => app.update((s) => {
+        if (days) s.festivals[id] = days;
+        else {
+          delete s.festivals[id];
+          // Switching a holiday on again starts fresh, without old edits to its dates.
+          for (const key of Object.keys(s.changes)) if (key.startsWith(`${id}@`)) delete s.changes[key];
+        }
+      })),
+    ),
     h(
       'div',
       { class: 'group' },
       h('h3', {}, t('nameAndLanguage')),
-      field(t('yourName'), h('input', {
-        type: 'text', id: 'name', value: state.name, maxlength: 80, autocomplete: 'given-name', onchange: (e) => app.update((s) => { s.name = e.target.value.trim(); }),
-      }), t('nameNote')),
-      choice('lang', t('language'), Object.entries(languages), state.lang, (lang) => app.update((s) => { s.lang = lang; })),
-      app.canInstall() && installOffer(app),
-    ),
-    h(
-      'div',
-      { class: 'group' },
-      h('h3', {}, t('backup')),
-      h('p', {}, t('backupNote')),
-      h('p', { class: 'note' }, savedOn ? t('lastBackup', { day: dateRange(savedOn, savedOn, yearOf(today)) }) : t('noBackup')),
       h(
         'div',
-        { class: 'buttons' },
-        button(t('saveBackup'), app.saveBackup, { cls: 'btn-main', id: 'save-backup' }),
-        button(t('restoreBackup'), app.chooseBackup, { id: 'restore-backup' }),
-        button(t('erase'), app.erase, { cls: 'btn-danger-quiet', id: 'erase' }),
+        { class: 'fields' },
+        field(t('yourName'), h('input', {
+          type: 'text', id: 'name', value: state.name, maxlength: 80, autocomplete: 'given-name', onchange: (e) => app.update((s) => { s.name = e.target.value.trim(); }),
+        }), t('nameNote')),
+        choice('lang', t('language'), Object.entries(languages), state.lang, (lang) => app.update((s) => { s.lang = lang; })),
       ),
     ),
-    h('p', { class: 'note' }, t('version', { v: app.version })),
+    app.canRemind && remindersGroup(app),
+    shareGroup(state, today),
+    backupGroup(app, today),
+    installPlace(app, () => installOffer(app)),
+    h('p', { class: 'note version' }, t('version', { v: app.version })),
+  );
+}
+
+function remindersGroup(app) {
+  const tick = h('input', {
+    type: 'checkbox',
+    id: 'reminders',
+    checked: app.remindersOn(),
+    'aria-describedby': 'reminders-note',
+    onchange: async () => { tick.checked = await app.setReminders(tick.checked); },
+  });
+  return h(
+    'div',
+    { class: 'group' },
+    h('h3', {}, t('reminders')),
+    h('label', { class: 'check' }, tick, h('span', {}, t('remindMe'))),
+    h('p', { class: 'note', id: 'reminders-note' }, t('remindNote')),
   );
 }
 
@@ -339,7 +438,37 @@ function shareGroup(state, today) {
   );
 }
 
+function backupGroup(app, today) {
+  const { lastBackup } = app.state;
+  const savedOn = lastBackup && dayOf(lastBackup);
+  return h(
+    'div',
+    { class: 'group' },
+    h('h3', {}, t('backup')),
+    h('p', {}, t('backupNote')),
+    h('p', { class: 'note' }, savedOn ? t('lastBackup', { day: dateRange(savedOn, savedOn, yearOf(today)) }) : t('noBackup')),
+    h(
+      'div',
+      { class: 'buttons' },
+      button(t('saveBackup'), app.saveBackup, { cls: 'btn-main', id: 'save-backup' }),
+      button(t('restoreBackup'), app.chooseBackup, { id: 'restore-backup' }),
+    ),
+    h('div', { class: 'erase' }, h('p', { class: 'note' }, t('eraseNote')), button(t('erase'), app.erase, { cls: 'btn-danger-quiet', id: 'erase' })),
+  );
+}
+
 // Notices
+
+/**
+ * Browsers decide a moment later whether the app can be installed. The offer then appears at the end of the page, where
+ * it moves nothing, and nothing else is redrawn, because that would swallow a click or half-typed text.
+ */
+function installPlace(app, offer) {
+  const place = h('div', { class: 'install-place' });
+  app.showInstallOffer = () => place.replaceChildren(...[app.canInstall() && offer()].filter(Boolean));
+  app.showInstallOffer();
+  return place;
+}
 
 /** How to install the app. Safari has no install button, so it gets instructions instead. */
 function installOffer(app, dismiss) {
@@ -350,22 +479,20 @@ function installOffer(app, dismiss) {
     h(
       'div',
       { class: 'buttons' },
+      dismiss && button(t('notNow'), dismiss, { id: 'not-now' }),
       app.installPrompt
         ? button(t('install'), app.install, { cls: 'btn-main', id: 'install' })
         : button(t('saveBackup'), app.saveBackup, { cls: 'btn-main', id: 'install-backup' }),
-      dismiss && button(t('notNow'), dismiss, { id: 'not-now' }),
     ),
   );
 }
 
 const BACKUP_EVERY = 30;
 
-function notices(app) {
+function backupNotice(app) {
   const { state } = app;
-  const today = dayOf(app.now);
-  const since = addDays(today, -BACKUP_EVERY);
-  const backupDue = Object.keys(state.days).length >= 10
-    && (state.lastBackup ? dayOf(state.lastBackup) : Object.keys(state.days).sort()[0]) <= since;
-  if (app.canInstall() && !app.installDismissed()) return installOffer(app, app.dismissInstall);
-  return backupDue && h('div', { class: 'notice' }, h('p', {}, t('backupDue')), button(t('saveBackup'), app.saveBackup, { cls: 'btn-main', id: 'due-backup' }));
+  const recorded = Object.keys(state.days).sort();
+  const last = state.lastBackup ? dayOf(state.lastBackup) : recorded[0];
+  const due = recorded.length >= 10 && last <= addDays(dayOf(app.now), -BACKUP_EVERY);
+  return due && h('div', { class: 'notice' }, h('p', {}, t('backupDue')), button(t('saveBackup'), app.saveBackup, { cls: 'btn-main', id: 'due-backup' }));
 }

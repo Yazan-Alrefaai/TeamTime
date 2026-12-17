@@ -9,13 +9,13 @@ import { countDays, dateRange, duration, festivalName, t, weekdayName } from './
 const STEP = 15;
 const LONGEST = 16 * 60;
 
-/** Hours for each weekday, in the order the person's week runs. */
-export function planEditor(minutes, weekStart, onchange) {
+/** Hours for each weekday, in the order the person's week runs, with their total beside the heading. */
+export function planEditor(heading, minutes, weekStart, onchange) {
   const plan = [...minutes];
   const sum = () => t('aWeek', { h: duration(plan.reduce((a, b) => a + b)) });
   const total = h('output', { class: 'plan-total', 'aria-live': 'polite' }, sum());
   const times = Array.from({ length: LONGEST / STEP + 1 }, (_, i) => i * STEP);
-  return h(
+  return [h('div', { class: 'plan-head' }, heading, total), h(
     'div',
     { class: 'plan' },
     Array.from({ length: 7 }, (_, i) => (i + weekStart) % 7).map((day) => {
@@ -32,8 +32,7 @@ export function planEditor(minutes, weekStart, onchange) {
         }),
       );
     }),
-    total,
-  );
+  )];
 }
 
 /** Vacation days a year. 0 means they aren't counted. */
