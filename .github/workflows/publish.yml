@@ -22,7 +22,11 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      # Edge won't start without its sandbox, and GitHub's Linux comes without the permissions that needs.
+      - run: sudo chown root:root /opt/microsoft/msedge/msedge-sandbox && sudo chmod 4755 /opt/microsoft/msedge/msedge-sandbox
       - run: npm run test:browser
+        env:
+          BROWSER: edge
       - run: npm run build
       - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
