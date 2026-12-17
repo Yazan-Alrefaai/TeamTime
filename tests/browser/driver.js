@@ -87,10 +87,12 @@ async function openChromium(name, path) {
     '--disable-features=Translate', '--lang=en-US',
     // Without this, Edge can start a second copy of itself, and that one doesn't have the pipe.
     '--edge-skip-compat-layer-relaunch', 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
-  const [toBrowser, fromBrowser] = child.stdio.slice(3);
-  let closed = false;
-  const ended = new Promise((done) => { child.once('exit', done); });
+  ], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  const [complaints, toBrowser, fromBrowser] = child.stdio.slice(2);
+  let complained = '';
+  complaints.setEncoding('utf8').on('data', (text) => { complained = (complained + text).slice(-3000); });
+  let closed = '';
+  const ended = new Promise((done) => { child.once('exit', (code, signal) => done(signal ?? `code ${code}`)); });
 
   // Each message ends with a zero byte, and an answer has the number of its question.
   const waiting = new Map();
@@ -108,8 +110,8 @@ async function openChromium(name, path) {
   });
   const gone = () => new Error(`${name} has closed.`);
   toBrowser.on('error', () => {}); // Only happens when it has closed.
-  ended.then(() => {
-    closed = true;
+  ended.then((how) => {
+    closed = how;
     for (const call of waiting.values()) call.failed(gone());
   });
   const ask = (method, params, sessionId) => new Promise((done, failed) => {
@@ -127,9 +129,19 @@ async function openChromium(name, path) {
     await rm(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 150 }).catch(() => {});
   };
 
+  /** The browser's first page, as soon as there is one. */
+  const firstPage = async () => {
+    let page;
+    while (!page) {
+      page = (await ask('Target.getTargets')).targetInfos.find((t) => t.type === 'page');
+      if (!page) await sleep(50);
+    }
+    return page;
+  };
+
   try {
-    const tab = await within(LIMIT, until(async () => (await ask('Target.getTargets')).targetInfos.find((t) => t.type === 'page'), `${name} to start`));
-    if (!tab) throw new Error(`${name} doesn't answer.`);
+    const tab = await within(LIMIT, firstPage().catch(() => null));
+    if (!tab) throw new Error(`${name} didn't start${closed && ` and closed with ${closed}`}. It said: ${complained.trim() || 'nothing'}`);
     const { sessionId } = await ask('Target.attachToTarget', { targetId: tab.targetId, flatten: true });
     const send = (method, params = {}) => ask(method, params, sessionId);
     const evaluate = async (expression) => {
