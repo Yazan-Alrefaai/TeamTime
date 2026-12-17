@@ -41,7 +41,7 @@ Install first, then set up. The Dock app shares nothing with Safari, so anything
 
 Don't use TeamTime in an ordinary Safari tab. If you use Safari for 7 days without opening TeamTime, for example during a holiday, Safari can delete everything TeamTime saved.
 
-TeamTime has been tested in Edge and Chrome on Windows. It should work on a Mac and in Safari, but it hasn't been tested there yet.
+TeamTime is tested in Edge and Chrome on Windows, and in Chrome on a Mac. Safari and Firefox should work too, but they haven't been tested yet.
 
 ### Firefox
 
