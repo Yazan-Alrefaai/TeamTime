@@ -21,6 +21,7 @@ export const STRINGS = {
     freeToday: 'No work planned today',
     offToday: '{name}, so no work planned',
     allExtra: 'No work planned today, so this is all extra',
+    forgotHint: 'Forgot to stop? Press Stop work.',
 
     yourWeek: 'Your week',
     thisWeek: 'This week',
@@ -243,6 +244,7 @@ export const STRINGS = {
     freeToday: 'لا دوام مخطط اليوم',
     offToday: '{name}، لا دوام مخطط اليوم',
     allExtra: 'لا دوام مخطط اليوم، فكل هذا الوقت إضافي',
+    forgotHint: 'نسيت إنهاء الدوام؟ اضغط «أنهِ الدوام».',
 
     yourWeek: 'أسبوعك',
     thisWeek: 'هذا الأسبوع',

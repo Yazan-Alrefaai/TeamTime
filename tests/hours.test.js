@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, dayOf, isDay, monthRange, msAt, weekRange, weekday } from '../app/js/dates.js';
+import { addDays, dayOf, fullYear, isDay, monthRange, msAt, weekRange, weekday } from '../app/js/dates.js';
 import {
   changePlan, daysIn, entryProblems, finish, likelyEnd, looksForgotten, planOn, sumUp, toEntry,
 } from '../app/js/hours.js';
@@ -33,6 +33,8 @@ test('dates: months, including leap years, and invalid dates', () => {
   assert.equal(isDay('2027-02-29'), false);
   assert.equal(isDay('2028-02-29'), true);
   assert.equal(isDay('yesterday'), false);
+  assert.equal(fullYear('0026-12-20'), '2026-12-20', 'a year typed with two digits');
+  assert.equal(fullYear('2026-12-20'), '2026-12-20');
 });
 
 test('a full week adds up to 40 hours', () => {
@@ -137,6 +139,17 @@ test('a clock left running is noticed, but a long planned day is not', () => {
   assert.equal(looksForgotten({ ...active, stillWorkingAt: msAt(SUN, 21 * H) }, 10 * H, msAt(SUN, 22 * H)), false);
   assert.equal(likelyEnd(active, 10 * H, msAt(day(1), 7 * H)), 18 * H);
   assert.equal(likelyEnd(active, 10 * H, msAt(SUN, 11 * H)), 11 * H, 'never later than now');
+});
+
+test('a clock left running for days counts as one day, and stopping it always asks', () => {
+  const active = { day: SUN, in: 9 * H, since: msAt(SUN, 9 * H) };
+  const now = msAt(day(4), 10 * H);
+  const days = week(stateWith({ active }), now);
+  assert.equal(days[0].worked, 24 * H);
+  assert.equal(days[4].worked, 0);
+  const stillWorking = { ...active, stillWorkingAt: now - 60_000 };
+  assert.equal(looksForgotten(stillWorking, 10 * H, now), true);
+  assert.equal(looksForgotten({ ...active, stillWorkingAt: msAt(SUN, 21 * H) }, 10 * H, msAt(day(1), 8 * H)), false);
 });
 
 test('edited hours are checked for gaps, overlaps and the future', () => {

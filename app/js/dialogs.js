@@ -1,6 +1,6 @@
 // Dialogs for correcting a day, adding days off and closing a forgotten clock.
 
-import { dayOf, fromClock, minuteOf, msAt, toClock, yearOf } from './dates.js';
+import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
 import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry } from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
@@ -158,12 +158,12 @@ export function openDayOff(app, entry) {
   first.addEventListener('change', () => { if (first.value > last.value) last.value = first.value; });
 
   function submit() {
-    if (!first.value || !last.value || last.value < first.value) {
+    const dates = { from: fullYear(first.value), to: fullYear(last.value) };
+    if (!isDay(dates.from) || !isDay(dates.to) || dates.to < dates.from) {
       error.textContent = t('badDates');
       last.focus();
       return false;
     }
-    const dates = { from: first.value, to: last.value };
     if (shared) return app.changeHoliday(entry.key, dates);
     const next = { id: saved?.id ?? Math.random().toString(36).slice(2), name: name.value.trim(), kind, ...dates, yearly: yearly.checked };
     return app.update((s) => {
@@ -234,7 +234,7 @@ export function openForgotten(app, { oncancel }) {
   openDialog({
     title: t('forgotTitle'),
     body: [
-      h('p', {}, t('forgotBody', { day: weekdayName(active.day), time: timeOfDay(active.in), h: duration(elapsed(active, now)) })),
+      h('p', {}, t('forgotBody', { day: fullDay(active.day), time: timeOfDay(active.in), h: duration(elapsed(active, now)) })),
       field(t('whenLeft'), input),
       lastOpen,
       result,
@@ -251,7 +251,8 @@ export function openForgotten(app, { oncancel }) {
       }
       return app.stopWith(e);
     },
-    secondary: {
+    // Nobody is still working after a whole day, and a clock kept on from there would only record nonsense.
+    secondary: elapsed(active, now) < DAY_MINUTES && {
       label: t('stillWorking'),
       replacesCancel: true,
       run: () => app.update((s) => { if (s.active) s.active.stillWorkingAt = now; }),

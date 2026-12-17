@@ -1,6 +1,6 @@
 // Everything a person records, kept in this browser's storage and nowhere else.
 
-import { isDay, weekRange } from './dates.js';
+import { fullYear, isDay, weekRange } from './dates.js';
 import { FESTIVALS } from './daysoff.js';
 import { DAY_MINUTES } from './hours.js';
 import { MAX_FREE_HOURS, MAX_VACATION_DAYS } from './team.js';
@@ -36,8 +36,14 @@ const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const isText = (v, max) => typeof v === 'string' && v.length <= max;
 const isSpan = (v) => isObject(v) && isDay(v.from) && isDay(v.to) && v.from <= v.to;
+const mendDay = (v) => (typeof v === 'string' ? fullYear(v) : v);
+const mendSpan = (v) => (isObject(v) ? { ...v, from: mendDay(v.from), to: mendDay(v.to) } : v);
 
-/** Check saved data or a backup field by field, and keep only what the app knows. Throws if it's unusable. */
+/**
+ * Check saved data or a backup field by field, and keep only what the app knows. Throws if it's unusable.
+ * Two things are mended instead, because the first versions saved them and then couldn't read anything:
+ * years typed with two digits, and a clock stopped after running for days. That one counts as a single day.
+ */
 export function cleanState(raw) {
   const check = (ok, field) => {
     if (!ok) throw new Error(`Unreadable ${field}`);
@@ -51,7 +57,8 @@ export function cleanState(raw) {
   check(isText(raw.name, 80), 'name');
   check([null, 'en', 'ar'].includes(raw.lang), 'language');
   check(isInt(raw.weekStart, 0, 6), 'week start');
-  check(isDay(raw.startDate), 'start date');
+  const startDate = mendDay(raw.startDate);
+  check(isDay(startDate), 'start date');
   check(raw.lastBackup === null || Number.isFinite(raw.lastBackup), 'backup date');
   check(Array.isArray(raw.plans) && raw.plans.length > 0, 'plan');
   check(Array.isArray(raw.daysOff), 'days off');
@@ -70,7 +77,7 @@ export function cleanState(raw) {
     name: raw.name,
     lang: raw.lang,
     weekStart: raw.weekStart,
-    startDate: raw.startDate,
+    startDate,
     plans: raw.plans.map((p) => {
       check(isObject(p) && isDay(p.from) && Array.isArray(p.minutes) && p.minutes.length === 7
         && p.minutes.every((m) => isInt(m, 0, DAY_MINUTES)), 'plan');
@@ -79,8 +86,8 @@ export function cleanState(raw) {
     days: entriesOf(raw.days, 'hours', (day, list) => {
       check(isDay(day) && Array.isArray(list), 'hours');
       return list.map((e) => {
-        check(isObject(e) && isInt(e.in, 0, DAY_MINUTES - 1) && isInt(e.out, e.in + 1, e.in + DAY_MINUTES * 2), 'hours');
-        return { in: e.in, out: e.out };
+        check(isObject(e) && isInt(e.in, 0, DAY_MINUTES - 1) && isInt(e.out, e.in + 1, Infinity), 'hours');
+        return { in: e.in, out: e.out > e.in + DAY_MINUTES * 2 ? e.in + DAY_MINUTES : e.out };
       });
     }),
     active: active && {
@@ -93,7 +100,7 @@ export function cleanState(raw) {
       check(isDay(day) && ['work', ...KINDS].includes(kind), 'day marks');
       return kind;
     }),
-    daysOff: raw.daysOff.map((d) => {
+    daysOff: raw.daysOff.map(mendSpan).map((d) => {
       check(isSpan(d) && isText(d.id, 60) && isText(d.name, 80) && KINDS.includes(d.kind), 'days off');
       return { id: d.id, name: d.name, kind: d.kind, from: d.from, to: d.to, yearly: d.yearly === true };
     }),
@@ -103,7 +110,8 @@ export function cleanState(raw) {
     })).filter(([id]) => FESTIVALS.some((f) => f.id === id))),
     ...(vacationDays === undefined ? {} : { vacationDays }),
     ...(freeMinutes === undefined ? {} : { freeMinutes }),
-    changes: entriesOf(raw.changes, 'holiday changes', (_, change) => {
+    changes: entriesOf(raw.changes, 'holiday changes', (_, value) => {
+      const change = mendSpan(value);
       check(change === null || isSpan(change), 'holiday changes');
       return change && { from: change.from, to: change.to };
     }),
@@ -165,10 +173,11 @@ export function createStore(storage) {
       return state;
     },
     replace(next) { save(cleanState(next)); },
+    /** Throws without saving if the result couldn't be read again, so one bad value can't cost all the hours. */
     update(change) {
       const next = structuredClone(read() ?? state);
       change(next);
-      save(next);
+      save(cleanState(next));
     },
     erase() {
       storage.removeItem(KEY);

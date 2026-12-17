@@ -13,6 +13,8 @@ const fromUtc = (ms) => new Date(ms).toISOString().slice(0, 10);
 export const makeDay = (year, month, date) => fromUtc(Date.UTC(year, month - 1, date));
 export const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
   && !Number.isNaN(toUtc(v)) && fromUtc(toUtc(v)) === v;
+/** A year typed as "26" means 2026, but a date box gives it as 0026. */
+export const fullYear = (day) => day.replace(/^00(?=\d\d-)/, '20');
 export const yearOf = (day) => Number(day.slice(0, 4));
 
 export const addDays = (day, n) => fromUtc(toUtc(day) + n * DAY_MS);

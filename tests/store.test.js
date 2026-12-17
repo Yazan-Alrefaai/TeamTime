@@ -53,6 +53,33 @@ test('if saving fails, the app does not pretend it worked', () => {
   assert.equal(store.state.name, '');
 });
 
+test('nothing is saved that could not be read again', () => {
+  const storage = fakeStorage();
+  const store = createStore(storage);
+  store.replace(used());
+  const before = storage.data.get('teamtime:data');
+  assert.throws(() => store.update((s) => { s.startDate = '20266-12-01'; }));
+  assert.throws(() => store.update((s) => { s.days['2026-12-06'] = [{ in: 480, out: 480 }]; }));
+  assert.equal(storage.data.get('teamtime:data'), before);
+  assert.deepEqual(store.state, used());
+});
+
+test('hours the first versions saved but could not read come back', () => {
+  const saved = used();
+  // A clock stopped after four days, and years typed as "26".
+  saved.days['2026-12-07'] = [{ in: 540, out: 540 + 5809 }];
+  saved.startDate = '0026-12-06';
+  saved.daysOff[0] = { ...saved.daysOff[0], from: '0026-12-20', to: '0026-12-22' };
+  saved.changes['new-year@2027'] = { from: '0027-01-02', to: '0027-01-02' };
+  const store = createStore(fakeStorage({ 'teamtime:data': JSON.stringify(saved) }));
+  const state = store.open();
+  assert.equal(store.damaged, false);
+  assert.deepEqual(state.days, { '2026-12-06': [{ in: 480, out: 1080 }], '2026-12-07': [{ in: 540, out: 540 + 1440 }] });
+  assert.equal(state.startDate, '2026-12-06');
+  assert.deepEqual(state.daysOff, used().daysOff);
+  assert.deepEqual(state.changes['new-year@2027'], { from: '2027-01-02', to: '2027-01-02' });
+});
+
 test('damaged data is set aside, not deleted', () => {
   const storage = fakeStorage({ 'teamtime:data': '{"version":1,' });
   const store = createStore(storage);

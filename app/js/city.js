@@ -1,5 +1,6 @@
 // The week as a skyline. Each day is a building, each planned hour is a floor, and every 15 minutes
 // worked lights one window. Hours over the plan are extra floors above a white roof line.
+// A building is never taller than ten full floors, so the button below the skyline always stays in view.
 
 import { weekday } from './dates.js';
 import { h, iconPath, svg } from './ui.js';
@@ -12,23 +13,35 @@ const GAP = 2;
 const PER_FLOOR = 4;
 const MINUTES = 15;
 const ROOF = 14;
+const MOST_FLOORS = 10;
 
 // Tall windows get taller floors, so the skyline fills the panel.
-const tall = globalThis.matchMedia('(min-width: 960px) and (min-height: 820px)');
+const tall = globalThis.matchMedia('(min-width: 960px) and (min-height: 840px)');
 let FLOOR;
 let PANE_HEIGHT;
-const measure = () => {
-  FLOOR = tall.matches ? 18 : 12;
-  PANE_HEIGHT = tall.matches ? 13 : 8;
-};
-measure();
 
 /** Only one skyline is on screen at a time, so a new listener replaces the last one. */
 export function onTallChange(redraw) {
-  tall.onchange = () => {
-    measure();
-    redraw();
-  };
+  tall.onchange = redraw;
+}
+
+const floors = (minutes) => Math.ceil(minutes / 60);
+
+/** The minutes a day's building has windows for: planned ones, and extra ones above the roof line. */
+function sizeOf(d) {
+  const planned = d.off ? 0 : d.plan;
+  const extra = Math.max(0, d.worked - planned);
+  // While the clock runs, the window being worked on now needs a place, even on the hour.
+  return { planned, extra, extraRoom: extra && d.running ? extra + 1 : extra };
+}
+
+/** Set the height of a floor for these days. A day with too many floors makes them lower on every building. */
+function measure(days) {
+  const tallest = Math.max(...days.map(sizeOf).map(({ planned, extraRoom }) => floors(planned) + floors(extraRoom)));
+  // A quarter floor is left for the roof line.
+  const squeeze = tallest > MOST_FLOORS ? (MOST_FLOORS - 0.25) / tallest : 1;
+  FLOOR = (tall.matches ? 18 : 12) * squeeze;
+  PANE_HEIGHT = (tall.matches ? 13 : 8) * squeeze;
 }
 
 const rect = (x, y, width, height, cls) => svg('rect', { x, y, width, height, class: cls });
@@ -64,11 +77,8 @@ const ROOFS = [
 ];
 
 function building(d) {
-  const planned = d.off ? 0 : d.plan;
-  const extra = Math.max(0, d.worked - planned);
-  // While the clock runs, the window being worked on now needs a place, even on the hour.
-  const extraRoom = extra && d.running ? extra + 1 : extra;
-  const height = (minutes) => (minutes ? Math.ceil(minutes / 60) * FLOOR + 3 : 0);
+  const { planned, extra, extraRoom } = sizeOf(d);
+  const height = (minutes) => (minutes ? floors(minutes) * FLOOR + 3 : 0);
   const ground = ROOF + height(planned) + height(extraRoom) + 3;
 
   const base = planned
@@ -101,6 +111,7 @@ function park(off) {
 
 /** `onpick` makes each day a button. Without it the skyline is only a picture. */
 export function city(days, { today, onpick } = {}) {
+  measure(days);
   return h('div', { class: 'city', role: 'group', 'aria-label': t('yourWeek') }, days.map((d) => {
     const empty = !d.worked && !d.running && (d.off || !d.plan);
     const waiting = !d.off && d.plan > 0 && !d.target;

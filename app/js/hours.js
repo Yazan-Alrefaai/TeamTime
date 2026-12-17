@@ -21,12 +21,13 @@ export const elapsed = (active, now) => Math.max(0, Math.floor((now - active.sin
 /**
  * Each day of a period with its hours. Work past midnight belongs to the day it started.
  * Days before the person began using the app are only expected if they have hours on them.
+ * A clock left running counts for at most a day.
  */
 export function daysIn(state, team, from, to, now) {
   const off = daysOffByDay(state, team, from, to);
   return eachDay(from, to).map((day) => {
     const entries = state.days[day] ?? [];
-    const running = state.active?.day === day ? { in: state.active.in, minutes: elapsed(state.active, now) } : null;
+    const running = state.active?.day === day ? { in: state.active.in, minutes: Math.min(DAY_MINUTES, elapsed(state.active, now)) } : null;
     const worked = entries.reduce((sum, e) => sum + e.out - e.in, running?.minutes ?? 0);
     const plan = planOn(state.plans, day);
     const dayOff = off.get(day) ?? null;
@@ -88,10 +89,10 @@ export function finish(active, now) {
   return { in: active.in, out: Math.abs(wall - real) <= 1 ? wall : real };
 }
 
-/** True when the clock has run so long that stopping was probably forgotten. */
+/** True when the clock has run so long that stopping was probably forgotten. After a whole day it certainly was. */
 export function looksForgotten(active, plan, now) {
   const since = Math.max(active.since, active.stillWorkingAt ?? 0);
-  return (now - since) / 60_000 >= Math.max(12 * 60, plan + 3 * 60);
+  return elapsed(active, now) >= DAY_MINUTES || (now - since) / 60_000 >= Math.max(12 * 60, plan + 3 * 60);
 }
 
 /** A likely leaving time for a forgotten clock: when that day's plan would have been complete. */

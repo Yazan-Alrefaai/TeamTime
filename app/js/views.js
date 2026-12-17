@@ -1,6 +1,6 @@
 // The four pages: week, month, days off and settings.
 
-import { addDays, dayOf, makeDay, monthRange, weekRange, yearOf } from './dates.js';
+import { addDays, dayOf, fullYear, isDay, makeDay, monthRange, weekRange, yearOf } from './dates.js';
 import { listDaysOff } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import { changePlan, daysIn, sumUp, vacationDaysUsed, withFreeTime } from './hours.js';
@@ -272,7 +272,10 @@ export function settingsView(app) {
         id: 'start-date',
         value: state.startDate,
         max: today,
-        onchange: (e) => e.target.value && e.target.value <= today && app.update((s) => { s.startDate = e.target.value; }),
+        onchange: (e) => {
+          const day = fullYear(e.target.value);
+          if (isDay(day) && day <= today) app.update((s) => { s.startDate = day; });
+        },
       }), t('countNote')),
     ),
     h(

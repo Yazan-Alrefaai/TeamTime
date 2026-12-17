@@ -2,7 +2,7 @@
 
 import { dayOf, monthRange, weekRange } from './dates.js';
 import { city, onTallChange, scenery } from './city.js';
-import { daysIn, sumUp, withFreeTime } from './hours.js';
+import { DAY_MINUTES, daysIn, sumUp, withFreeTime } from './hours.js';
 import { brand, h, icon, meter } from './ui.js';
 import { dayOffName, duration, fullDay, standing, t, timeOfDay, weekdayName } from './words.js';
 
@@ -16,6 +16,7 @@ function headline(active, today) {
 }
 
 function hint(d, now) {
+  if (d.running?.minutes === DAY_MINUTES) return t('forgotHint');
   const left = d.target - d.worked;
   if (!d.target) {
     if (d.running || d.worked) return t('allExtra');
@@ -87,10 +88,13 @@ export function createClock(app) {
     const { active, days } = app.state;
     const day = active?.day ?? dayOf(app.now);
     const before = (days[day] ?? []).reduce((sum, e) => sum + e.out - e.in, 0) * 60;
-    const total = before + (active ? Math.max(0, Math.floor((app.now - active.since) / 1000)) : 0);
+    const running = active ? Math.max(0, Math.floor((app.now - active.since) / 1000)) : 0;
+    // A clock left running stops counting after a day, the same as in the totals.
+    const most = DAY_MINUTES * 60;
+    const total = before + Math.min(most, running);
     const text = `${Math.floor(total / 3600)}:${pad(Math.floor(total / 60) % 60)}`;
     main.textContent = text;
-    seconds.textContent = active ? `:${pad(total % 60)}` : '';
+    seconds.textContent = active && running < most ? `:${pad(total % 60)}` : '';
     const title = active ? `${text} TeamTime` : 'TeamTime';
     if (document.title !== title) document.title = title;
   }
