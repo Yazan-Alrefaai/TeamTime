@@ -695,6 +695,54 @@ describe('days off', () => {
     assert.equal(await valueOf('off-to'), '2027-03-12');
   });
 
+  const national = { id: 'n', name: 'National Day', kind: 'holiday', from: '2026-04-17', to: '2026-04-17', yearly: true };
+  const rowOf = (key) => `[id="off-${encodeURIComponent(key)}"]`;
+
+  test('a day off that repeats can be corrected in a later year without losing the earlier ones', async () => {
+    await tt.open({ state: person({ daysOff: [national], startDate: '2026-01-01' }), tab: 'daysOff' });
+    await tt.click(rowOf('own:n@2027'));
+    assert.deepEqual([await valueOf('off-from'), await valueOf('off-to')], ['2027-04-17', '2027-04-17']);
+    assert.match(await tt.text('dialog .check'), /since 2026/);
+    await tt.fill('#off-from', '2027-04-18');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).daysOff, [{ ...national, from: '2026-04-18', to: '2026-04-18' }]);
+    assert.ok(await tt.has(rowOf('own:n@2026')));
+    assert.ok(await tt.has(rowOf('own:n@2027')));
+  });
+
+  test('a day off that stops repeating stays in the years it already had', async () => {
+    await tt.open({ state: person({ daysOff: [national], startDate: '2026-01-01' }), tab: 'daysOff' });
+    await tt.click(rowOf('own:n@2027'));
+    await tt.click('#off-yearly');
+    await tt.submit();
+    await tt.noDialog();
+    const { daysOff } = await tt.saved();
+    assert.deepEqual(daysOff.map((d) => [d.name, d.from, d.to, d.yearly]).sort(), [
+      ['National Day', '2026-04-17', '2026-04-17', false],
+      ['National Day', '2027-04-17', '2027-04-17', false],
+    ]);
+  });
+
+  test('a day off that repeats can be skipped for one year and put back, or removed from every year', async () => {
+    await tt.open({ state: person({ daysOff: [{ ...national, from: '2026-12-21', to: '2026-12-21' }] }), tab: 'daysOff' });
+    const before = await tt.saved();
+    await tt.click(rowOf('own:n@2026'));
+    assert.match(await tt.text('#skip-year'), /this year/);
+    await tt.click('#skip-year');
+    await tt.noDialog();
+    assert.deepEqual(await tt.saved(), { ...before, changes: { 'own:n@2026': null } });
+    assert.equal(await tt.has(rowOf('own:n@2026')), false);
+    await tt.click(`[id="back-${encodeURIComponent('own:n@2026')}"]`);
+    assert.deepEqual(await tt.saved(), before);
+
+    await tt.click(rowOf('own:n@2026'));
+    assert.match(await tt.text('dialog .btn-danger-quiet'), /every year/);
+    await tt.click('dialog .btn-danger-quiet');
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).daysOff, []);
+  });
+
   test('someone who started counting this year is told that earlier days off can be added too', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     assert.ok(await tt.has('#earlier-note'));

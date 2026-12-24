@@ -136,7 +136,7 @@ function run(storage) {
       return stopped;
     },
 
-    /** Change a festival or team holiday for one year: dates, null for not taken, undefined for as calculated. */
+    /** Change a festival, a team holiday or an own day off that repeats, for one year: dates, null for not taken, undefined for as calculated. */
     changeHoliday(holiday, change) {
       const said = change === null ? 'offSkipped' : 'offSaved';
       return app.change(t(holiday.removed ? 'offBack' : said, { name: dayOffName(holiday) }), (s) => {

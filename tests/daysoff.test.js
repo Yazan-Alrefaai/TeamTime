@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { daysOffByDay, festivalDates, listDaysOff, nextFestival } from '../app/js/daysoff.js';
-import { newState } from '../app/js/store.js';
+import { daysOffByDay, everyYearFrom, festivalDates, listDaysOff, nextFestival } from '../app/js/daysoff.js';
+import { cleanState, newState } from '../app/js/store.js';
 import { readTeam } from '../app/js/team.js';
 
 const TEAM = { weekStart: 0, minutes: [600, 420, 360, 360, 360, 0, 300], festivals: {}, holidays: [] };
@@ -76,6 +76,37 @@ test('own days off can repeat every year, from the first year on', () => {
   assert.deepEqual([...daysOffByDay(state, TEAM, '2028-12-29', '2029-01-05').keys()],
     ['2028-12-30', '2028-12-31', '2029-01-01', '2029-01-02']);
   assert.equal(daysOffByDay(state, TEAM, '2025-12-01', '2025-12-31').size, 0);
+});
+
+test('an own day off that repeats can be skipped for one year', () => {
+  const state = cleanState(stateWith({
+    daysOff: [{ id: 'a', name: 'National day', kind: 'holiday', from: '2026-12-21', to: '2026-12-21', yearly: true }],
+    changes: { 'own:a@2026': null },
+  }));
+  assert.equal(daysOffByDay(state, TEAM, '2026-12-01', '2026-12-31').size, 0);
+  assert.equal(listDaysOff(state, TEAM, '2026-12-01', '2026-12-31', { withRemoved: true })[0].removed, true);
+  assert.deepEqual([...daysOffByDay(state, TEAM, '2027-12-01', '2027-12-31').keys()], ['2027-12-21']);
+});
+
+test('new dates for a day off that repeats keep the years it already had', () => {
+  const from = (saved, shown, dates, today = '2028-06-01') => {
+    const span = ([a, b = a]) => ({ from: a, to: b });
+    return Object.values(everyYearFrom(span(saved), span(shown), span(dates), today));
+  };
+  const april = ['2026-04-17'];
+  // Corrected in the row of a later year.
+  assert.deepEqual(from(april, ['2027-04-17'], ['2027-04-18']), ['2026-04-18', '2026-04-18']);
+  assert.deepEqual(from(april, ['2027-04-17'], ['2027-04-17', '2027-04-18']), ['2026-04-17', '2026-04-18']);
+  assert.deepEqual(from(april, ['2027-04-17'], ['2027-11-20']), ['2026-11-20', '2026-11-20']);
+  // Another year typed than the one shown.
+  assert.deepEqual(from(april, april, ['2027-04-17']), ['2026-04-17', '2026-04-17']);
+  assert.deepEqual(from(april, ['2027-04-17'], ['2026-04-17']), ['2026-04-17', '2026-04-17']);
+  assert.deepEqual(from(april, april, ['2025-04-17']), ['2025-04-17', '2025-04-17']);
+  // One that hasn't come yet has no past to keep.
+  assert.deepEqual(from(['2026-12-21'], ['2026-12-21'], ['2027-12-21'], '2026-12-17'), ['2027-12-21', '2027-12-21']);
+  // Over New Year, and on 29 February.
+  assert.deepEqual(from(['2026-12-30', '2027-01-02'], ['2027-12-30', '2028-01-02'], ['2028-01-01', '2028-01-03']), ['2027-01-01', '2027-01-03']);
+  assert.deepEqual(from(['2024-02-29'], ['2027-03-01'], ['2027-03-01']), ['2024-02-29', '2024-02-29']);
 });
 
 test('marking one day wins over a festival or a vacation', () => {
