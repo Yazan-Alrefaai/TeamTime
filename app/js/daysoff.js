@@ -71,6 +71,8 @@ export function nextFestival(id, from) {
 }
 
 const ORDER = ['mark', 'festival', 'team', 'own'];
+// Among the person's own: a holiday or a sick day inside their vacation isn't a vacation day.
+const KIND_ORDER = ['holiday', 'sick', 'vacation'];
 
 /**
  * Days off that touch a period, in date order. `state.changes` holds one-off edits to a festival
@@ -126,7 +128,8 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
 /** Map of day to the day off that applies on it. A mark on a single day wins over everything. */
 export function daysOffByDay(state, team, from, to) {
   const byDay = new Map();
-  const list = listDaysOff(state, team, from, to).sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
+  const list = listDaysOff(state, team, from, to)
+    .sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
   for (const entry of list) {
     for (const day of eachDay(entry.from > from ? entry.from : from, entry.to < to ? entry.to : to)) {
       if (!byDay.has(day) && state.marks[day] !== 'work') byDay.set(day, entry);

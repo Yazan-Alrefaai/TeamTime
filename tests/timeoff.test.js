@@ -47,6 +47,26 @@ test('vacation days: a holiday or sick leave the person adds is not vacation', (
   assert.equal(vacationDaysUsed(state, TEAM, 2026), 0);
 });
 
+test('vacation days: a holiday or sick day the person adds inside their own vacation costs nothing', () => {
+  // Sunday 20 to Thursday 24 December 2026: five workdays, and the 22nd is something else.
+  const trip = vacation('2026-12-20', '2026-12-24');
+  for (const other of [
+    vacation('2026-12-22', '2026-12-22', { name: 'Flu', kind: 'sick' }),
+    vacation('2026-12-22', '2026-12-22', { name: 'National day', kind: 'holiday', yearly: true }),
+  ]) {
+    for (const daysOff of [[trip, other], [other, trip]]) {
+      const state = stateWith({ daysOff });
+      assert.equal(vacationDaysUsed(state, TEAM, 2026), 4, other.name);
+      const [day] = daysIn(state, TEAM, '2026-12-22', '2026-12-22', 0);
+      assert.equal(day.off.name, other.name);
+    }
+  }
+  // A holiday also wins over being sick on it.
+  const [flu, national] = [vacation('2026-12-21', '2026-12-23', { name: 'Flu', kind: 'sick' }), vacation('2026-12-22', '2026-12-22', { name: 'National day', kind: 'holiday' })];
+  const [day] = daysIn(stateWith({ daysOff: [flu, national] }), TEAM, '2026-12-22', '2026-12-22', 0);
+  assert.equal(day.off.name, 'National day');
+});
+
 test('vacation days: a yearly vacation counts in every year from its first', () => {
   // 3 and 4 August: Monday and Tuesday in 2026, Tuesday and Wednesday in 2027, Thursday and Friday in 2028.
   const state = stateWith({ daysOff: [vacation('2026-08-03', '2026-08-04', { yearly: true })] });
