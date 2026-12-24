@@ -7,9 +7,9 @@ import { finish, looksForgotten, planOn } from './hours.js';
 import { setupScreen, teamNotice } from './setup.js';
 import { dueReminder } from './reminders.js';
 import { holidayEntries, readRules, rulesInLink } from './rules.js';
-import { createStore, fillNewRules, fromBackup, newState, toBackup } from './store.js';
+import { createStore, fillNewRules, fromBackup, KEY, newState, toBackup } from './store.js';
 import { DEFAULT_TEAM, readTeam } from './team.js';
-import { guardDoubleClicks, h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
+import { button, guardDoubleClicks, h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
 import { daysOffView, monthView, settingsView, weekView } from './views.js';
 import { countDays, dateRange, dayOffName, duration, fullDay, setLanguage, t, timeOfDay, weekdayName } from './words.js';
 import { monthWorkbook } from './xlsx.js';
@@ -39,7 +39,12 @@ function openStorage() {
     storage.removeItem('teamtime:check');
     return storage;
   } catch {
-    return null;
+    try {
+      // Nothing fits in a full storage any more, but the hours in it can still be seen and saved in a backup.
+      return window.localStorage.getItem(KEY) === null ? null : window.localStorage;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -588,8 +593,12 @@ function run(storage) {
     store.open();
     const known = storage.getItem(TEAM_KEY);
     if (known) {
-      app.team = readTeam(JSON.parse(known)).team;
-      teamKnown = true;
+      try {
+        app.team = readTeam(JSON.parse(known)).team;
+        teamKnown = true;
+      } catch (error) {
+        console.warn('The saved copy of the team settings can’t be read.', error);
+      }
     }
     const loading = loadTeam();
     let startHash = location.hash;
@@ -650,7 +659,18 @@ function run(storage) {
     tick();
     loadTeam();
   });
-  begin();
+  begin().catch((error) => {
+    console.error(error);
+    clock = null;
+    delete root.dataset.tab;
+    root.replaceChildren(h(
+      'main',
+      { class: 'view' },
+      h('h1', {}, 'TeamTime'),
+      h('p', {}, t('startFailed')),
+      h('div', { class: 'buttons' }, button(t('reload'), () => location.reload(), { cls: 'btn-main', id: 'reload' })),
+    ));
+  });
 }
 
 /** Keep a copy of the app for use offline, and offer new versions when they are ready. */

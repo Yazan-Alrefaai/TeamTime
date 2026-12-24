@@ -247,6 +247,7 @@ export const STRINGS = {
     changeLater: 'You can change all of this later in Settings.',
     haveBackup: 'Restore a backup instead',
     damaged: 'The hours saved here couldn’t be read. If you have a backup, press “{button}” just below.',
+    startFailed: 'TeamTime couldn’t open. Your hours haven’t been deleted. Reload the page to try again. Don’t clear this browser’s data, because that would delete them.',
     noStorage: 'This browser is blocking storage, so TeamTime can’t save your hours. Turn off private browsing, or allow site data for this page, and reload.',
 
     dateLabel: 'Date',
@@ -519,6 +520,7 @@ export const STRINGS = {
     changeLater: 'يمكنك تغيير كل هذا لاحقًا من الإعدادات.',
     haveBackup: 'استعادة نسخة احتياطية بدلًا من ذلك',
     damaged: 'تعذّرت قراءة الساعات المحفوظة هنا. إن كانت لديك نسخة احتياطية فاضغط زر «{button}» أدناه.',
+    startFailed: 'تعذّر فتح TeamTime. لم تُحذف ساعاتك. أعد تحميل الصفحة للمحاولة مرة أخرى، ولا تمسح بيانات هذا المتصفح لأن ذلك يحذفها.',
     noStorage: 'هذا المتصفح يحظر التخزين، فلا يستطيع TeamTime حفظ ساعاتك. أوقف التصفح الخاص أو اسمح ببيانات الموقع لهذه الصفحة، ثم أعد تحميلها.',
 
     dateLabel: 'التاريخ',

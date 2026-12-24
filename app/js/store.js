@@ -6,7 +6,7 @@ import { DAY_MINUTES } from './hours.js';
 import { MAX_FREE_HOURS, MAX_VACATION_DAYS } from './team.js';
 
 // github.io sites of one account share storage, so the key carries the app's name.
-const KEY = 'teamtime:data';
+export const KEY = 'teamtime:data';
 const DAMAGED_KEY = 'teamtime:damaged';
 const VERSION = 1;
 
@@ -152,8 +152,12 @@ export function createStore(storage) {
     try {
       return cleanState(JSON.parse(text));
     } catch {
-      storage.setItem(DAMAGED_KEY, text);
       damaged = true;
+      try {
+        storage.setItem(DAMAGED_KEY, text);
+      } catch {
+        // A full storage has no room for a copy, but the person still has to hear about it.
+      }
       return null;
     }
   };
@@ -166,7 +170,7 @@ export function createStore(storage) {
 
   return {
     get state() { return state; },
-    /** True when saved data existed but couldn't be read. A copy is kept under another key. */
+    /** True when saved data existed but couldn't be read. A copy is kept under another key if there is room. */
     get damaged() { return damaged; },
     open() {
       state = read();

@@ -88,6 +88,15 @@ test('damaged data is set aside, not deleted', () => {
   assert.equal(storage.data.get('teamtime:damaged'), '{"version":1,');
 });
 
+test('damaged data is still reported when there is no room for a copy', () => {
+  const storage = fakeStorage({ 'teamtime:data': '{"version":1,' });
+  storage.setItem = () => { throw new Error('full'); };
+  const store = createStore(storage);
+  assert.equal(store.open(), null);
+  assert.equal(store.damaged, true);
+  assert.equal(storage.data.get('teamtime:data'), '{"version":1,');
+});
+
 test('a backup brings everything back', () => {
   assert.deepEqual(fromBackup(toBackup(used(), '2026-12-10T10:00:00Z')), used());
 });

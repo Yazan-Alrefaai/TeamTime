@@ -177,6 +177,37 @@ describe('starting out while the team’s settings are missing or late', () => {
   });
 });
 
+describe('opening TeamTime when something in the storage is wrong', () => {
+  test('a damaged copy of the team’s settings is replaced, and the hours are there', async () => {
+    await tt.open({ state: person(), storage: { 'teamtime:team': '{"weekStartsOn":' } });
+    assert.equal(await tt.run(() => document.getElementById('app').dataset.tab), 'week');
+    assert.match(await tt.text('.total'), /30h 10m/);
+    await tt.until(() => localStorage.getItem('teamtime:team')?.endsWith('}'));
+  });
+
+  test('with a full storage, the hours can still be seen', async () => {
+    await tt.open({ state: person() });
+    await tt.run(() => globalThis.test.breakStorage('full'));
+    await tt.reload();
+    assert.match(await tt.text('.total'), /30h 10m/);
+  });
+
+  test('if TeamTime can’t open, the page says that the hours are still there', async () => {
+    await tt.open({ state: person() });
+    await tt.run(() => {
+      globalThis.test.breakStorage('unreadable');
+      globalThis.old = true;
+      location.reload();
+    });
+    await tt.until(() => !globalThis.old && document.querySelector('#app h1'));
+    assert.match(await tt.text('#app'), /couldn’t open.*hours haven’t been deleted/i);
+    assert.match(await tt.run(() => globalThis.test.errors.splice(0).join()), /storage is unreadable/, 'the reason is in the console');
+    await tt.run(() => sessionStorage.removeItem('test:storage'));
+    await tt.click('#reload');
+    await tt.until(() => document.getElementById('app')?.dataset.tab === 'week');
+  });
+});
+
 describe('the clock', () => {
   test('start, stop and undo', async () => {
     await tt.open({ state: person(), time: '9:00' });

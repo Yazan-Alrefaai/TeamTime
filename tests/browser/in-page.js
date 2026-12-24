@@ -83,6 +83,19 @@ globalThis.Notification = class {
   close() {}
 };
 
+// A computer where the browser's storage is full, or where reading from it fails. It stays so when the page reloads,
+// until a test opens TeamTime again.
+
+const { getItem, setItem } = Storage.prototype;
+test.breakStorage = (how) => {
+  sessionStorage.setItem('test:storage', how);
+  const fail = () => { throw new DOMException(`The storage is ${how}.`, 'QuotaExceededError'); };
+  if (how === 'full') Storage.prototype.setItem = function full(...args) { return this === localStorage ? fail() : setItem.apply(this, args); };
+  else Storage.prototype.getItem = function unreadable(...args) { return this === localStorage ? fail() : getItem.apply(this, args); };
+};
+const broken = sessionStorage.getItem('test:storage');
+if (broken && !location.pathname.endsWith('/blank.html')) test.breakStorage(broken);
+
 // Anything that went wrong
 
 addEventListener('error', (e) => test.errors.push(`error: ${e.message}`));
