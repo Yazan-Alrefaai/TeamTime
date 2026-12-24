@@ -2,8 +2,8 @@
 // They travel after the # of the address, which browsers never send to a server. Nothing personal goes in:
 // no name, no hours, no vacations or sick days.
 
-import { addDays, daysBetween, isDay, weekRange, yearOf } from './dates.js';
-import { changePlan } from './hours.js';
+import { addDays, daysBetween, isDay, yearOf } from './dates.js';
+import { changePlan, weekPlanOn } from './hours.js';
 import { MAX_DAYS, readTeam, WEEKDAYS } from './team.js';
 import { t } from './words.js';
 
@@ -33,7 +33,7 @@ function partsOf(d) {
 
 /** A person's rules, in the same shape as team.json. Their holidays go too, but not ones already over. */
 export function rulesOf(state, today) {
-  const { minutes } = state.plans.at(-1);
+  const minutes = weekPlanOn(state.plans, today);
   const holidays = state.daysOff
     .filter((d) => d.kind === 'holiday' && (d.yearly || d.to >= today))
     .flatMap(partsOf)
@@ -110,7 +110,7 @@ const samePlan = (a, b) => a.every((m, i) => m === b[i]);
 export function usesRules(state, team, today) {
   const festivals = Object.entries(team.festivals);
   return state.weekStart === team.weekStart
-    && samePlan(state.plans.at(-1).minutes, team.minutes)
+    && samePlan(weekPlanOn(state.plans, today), team.minutes)
     && state.vacationDays === team.vacationDays
     && state.freeMinutes === team.freeMinutes
     && festivals.length === Object.keys(state.festivals).length
@@ -120,15 +120,10 @@ export function usesRules(state, team, today) {
 
 /**
  * Use the rules from a link, the same as changing each one in Settings. The planned hours change from
- * this week on. Hours, vacations, sick days and the person's other holidays stay as they are.
+ * today on, so no day already worked gets a new plan. Hours, vacations, sick days and the person's other holidays stay as they are.
  */
 export function applyRules(state, team, today) {
-  if (!samePlan(state.plans.at(-1).minutes, team.minutes)) {
-    // This week by both the old and the new week start, so no day already worked gets a new plan.
-    const old = weekRange(today, state.weekStart).from;
-    const fresh = weekRange(today, team.weekStart).from;
-    state.plans = changePlan(state.plans, old > fresh ? old : fresh, [...team.minutes]);
-  }
+  if (!samePlan(weekPlanOn(state.plans, today), team.minutes)) state.plans = changePlan(state.plans, today, [...team.minutes]);
   state.weekStart = team.weekStart;
   state.vacationDays = team.vacationDays;
   state.freeMinutes = team.freeMinutes;

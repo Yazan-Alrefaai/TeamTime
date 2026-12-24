@@ -2,7 +2,7 @@
 
 import { dayOf, minuteOf } from './dates.js';
 import { createClock } from './clock.js';
-import { openDay, openDayOff, openForgotten, openRules } from './dialogs.js';
+import { openDay, openDayOff, openForgotten, openPlan, openRules } from './dialogs.js';
 import { finish, looksForgotten, planOn } from './hours.js';
 import { setupScreen } from './setup.js';
 import { dueReminder } from './reminders.js';
@@ -73,7 +73,7 @@ function run(storage) {
       return false;
     }
   }
-  const undoTo = (before) => ({ id: 'undo', label: t('undo'), run: () => saving(() => store.replace(before)) });
+  const undoTo = (before) => ({ id: 'undo', label: t('undo'), run: () => { if (saving(() => store.replace(before))) redrawSettings(); } });
 
   const app = {
     get state() { return store.state; },
@@ -103,6 +103,7 @@ function run(storage) {
     showNext: (id) => { nextPart = id; },
     openDay: (day) => openDay(app, day),
     openDayOff: (entry) => openDayOff(app, entry),
+    openPlan: (plan) => openPlan(app, plan),
 
     toggleClock(click) {
       // A double click must not start and stop at once. Neither must a second click by someone whose busy computer
@@ -410,6 +411,8 @@ function run(storage) {
       }
       clock.refresh();
       view.replaceChildren(VIEWS[app.tab](app));
+      drawnOn = dayOf(app.now);
+      outOfDate = false;
     });
     if (store.state.active) navigator.setAppBadge?.().catch(() => {});
     else navigator.clearAppBadge?.().catch(() => {});
@@ -426,16 +429,52 @@ function run(storage) {
   // The last two are for a button whose release the page never hears of, as after a right click on a Mac.
   for (const ending of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) window.addEventListener(ending, release);
 
-  /** Show new data. Settings is left alone, because redrawing a form would lose half-typed text. */
+  /**
+   * Show new data. Settings already shows what the person changes in it, so it's left alone, unless something else
+   * changed it: another window, Undo, or a new day, which can bring other planned hours.
+   */
+  let outOfDate = false;
+  let drawnOn;
   function showChanges() {
     redrawAfter = pressed;
     if (pressed) return;
     if (app.tab !== 'settings') render();
-    else if (clock) {
+    else if (clock && (outOfDate || dayOf(Date.now()) !== drawnOn)) {
+      const typing = halfTyped();
+      if (typing) renderAround(typing);
+      else render();
+    } else if (clock) {
       app.now = Date.now();
       clock.refresh();
       app.showShareLink();
     }
+  }
+
+  function redrawSettings() {
+    outOfDate = true;
+    if (app.tab === 'settings') showChanges();
+  }
+
+  /** The field on the page with text in it that isn't saved yet, if there is one. */
+  function halfTyped() {
+    const el = document.activeElement;
+    return view.contains(el) && el.matches('input[type=text], input[type=date]') && el.value !== el.defaultValue ? el : null;
+  }
+
+  /** Redraw all of the page but one field. */
+  function renderAround(field) {
+    const swap = (old, fresh) => {
+      if (old === field) return;
+      if (old.contains(field)) {
+        const parts = [...fresh.children]; // A part leaves the new page when it goes into the old one.
+        [...old.children].forEach((child, i) => swap(child, parts[i]));
+      } else old.replaceWith(fresh);
+    };
+    app.now = Date.now();
+    clock.refresh();
+    swap(view.firstChild, VIEWS[app.tab](app));
+    drawnOn = dayOf(app.now);
+    outOfDate = false;
   }
 
   let shownLanguage;
@@ -554,7 +593,9 @@ function run(storage) {
   window.addEventListener('hashchange', showTab);
   window.addEventListener('storage', (e) => {
     // Undo would also take back what the other window just did.
-    if (store.reload(e.key)) hideToast();
+    if (!store.reload(e.key)) return;
+    hideToast();
+    redrawSettings();
   });
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();

@@ -4,7 +4,7 @@ import { addDays, dayOf, fullYear, isDay, makeDay, monthRange, weekRange, yearOf
 import { listDaysOff } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import {
-  averageDay, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, withFreeTime,
+  averageDay, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, weekPlanOn, withFreeTime,
 } from './hours.js';
 import { holidayNames, rulesLink, rulesOf } from './rules.js';
 import { button, choice, field, h, icon, meter, toast } from './ui.js';
@@ -334,6 +334,7 @@ export function daysOffView(app) {
 export function settingsView(app) {
   const { state } = app;
   const today = dayOf(app.now);
+  const later = state.plans.slice(1).filter((p) => p.from > today);
   return h(
     'section',
     { class: 'settings', 'aria-labelledby': 'view-title' },
@@ -341,10 +342,20 @@ export function settingsView(app) {
     h(
       'div',
       { class: 'group' },
-      planEditor(h('h3', {}, t('yourWeek')), state.plans.at(-1).minutes, state.weekStart, (minutes) => app.update((s) => {
-        s.plans = changePlan(s.plans, weekRange(today, s.weekStart).from, minutes);
+      planEditor(h('h3', {}, t('yourWeek')), weekPlanOn(state.plans, today), state.weekStart, (minutes) => app.update((s) => {
+        s.plans = changePlan(s.plans, dayOf(Date.now()), minutes);
       })),
       h('p', { class: 'note' }, t('planNote')),
+      h(
+        'div',
+        { class: 'buttons' },
+        later.map((p) => button(
+          t('planFrom', { day: dateRange(p.from, p.from, yearOf(today)), week: t('aWeek', { h: duration(p.minutes.reduce((a, b) => a + b)) }) }),
+          () => app.openPlan(p),
+          { iconName: 'pencil', id: `plan-from-${p.from}` },
+        )),
+        button(t('planOtherDay'), () => app.openPlan(null), { iconName: 'plus', id: 'plan-other-day' }),
+      ),
       h(
         'div',
         { class: 'fields' },

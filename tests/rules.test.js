@@ -149,6 +149,18 @@ test('a link with another week start leaves days already worked on their old pla
   assert.equal(planOn(state.plans, '2026-12-18'), 480);
 });
 
+test('a link’s planned hours start today, and hours planned for later stay out of it', () => {
+  const thursday = '2026-12-17';
+  const later = { from: '2027-01-01', minutes: Array(7).fill(4 * H) };
+  const state = cleanState(newState(TEAM, '2026-11-29'));
+  state.plans.push(later);
+  assert.equal(rulesOf(state, thursday).hoursPerDay.sunday, 10, 'the link has the hours in force now');
+  assert.equal(usesRules(state, TEAM, thursday), true);
+  applyRules(state, { ...TEAM, minutes: Array(7).fill(8 * H) }, thursday);
+  assert.deepEqual(state.plans.map((p) => p.from), ['2026-11-29', thursday, '2027-01-01']);
+  assert.equal(planOn(state.plans, '2026-12-13'), 10 * H, 'days already worked this week keep their plan');
+});
+
 test('a holiday from a link that is on right now still counts this year', () => {
   const team = { ...TEAM, holidays: [{ name: 'Office break', everyYear: '12-10', days: 7 }] };
   assert.deepEqual(holidayEntries(team, TODAY).map((d) => [d.from, d.to]), [['2026-12-10', '2026-12-16']]);

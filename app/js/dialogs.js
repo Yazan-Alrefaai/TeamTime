@@ -1,8 +1,11 @@
 // Dialogs for correcting a day, adding days off and closing a forgotten clock.
 
-import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
+import { addDays, dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
-import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
+import { planEditor } from './editors.js';
+import {
+  changePlan, DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart, weekPlanOn,
+} from './hours.js';
 import { applyRules, holidayEntries, holidayNames, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
 import { button, choice, field, h, icon, openDialog, toast } from './ui.js';
@@ -290,6 +293,47 @@ export function openForgotten(app, { oncancel }) {
       run: () => app.update((s) => { if (s.active) s.active.stillWorkingAt = now; }),
     },
     oncancel,
+  });
+}
+
+/** Planned hours from a day that has passed or one ahead. `plan` is one still to come that the person changes, or null. */
+export function openPlan(app, plan) {
+  const { state } = app;
+  const today = dayOf(Date.now());
+  let minutes = plan?.minutes ?? weekPlanOn(state.plans, today);
+  // Settings itself changes the hours from today, so this starts with tomorrow.
+  const from = h('input', { type: 'date', id: 'new-plan-from', value: plan?.from ?? addDays(today, 1), required: true });
+  const error = h('p', { class: 'error', role: 'alert' });
+  const dayName = (day) => dateRange(day, day, yearOf(today));
+  const without = (plans) => plans.filter((p) => p.from !== plan?.from);
+  // Settings doesn't redraw on its own while it's open, and it has to show the new hours.
+  const change = (message, how) => {
+    const ok = app.change(message, (s) => { s.plans = how(without(s.plans)); });
+    if (ok) app.go({});
+    return ok;
+  };
+  openDialog({
+    title: t(plan ? 'laterPlan' : 'newPlan'),
+    body: [
+      field(t('planStarts'), from, t('newPlanNote')),
+      error,
+      h('div', { class: 'group' }, planEditor(h('h3', {}, t('setupHours')), minutes, state.weekStart, (next) => { minutes = next; }, 'new-plan')),
+    ],
+    submitLabel: t('save'),
+    submit() {
+      const day = fullYear(from.value);
+      if (!isDay(day)) {
+        error.textContent = t('noPlanDay');
+        from.focus();
+        return false;
+      }
+      return change(t('planSaved', { day: dayName(day) }), (plans) => changePlan(plans, day, [...minutes], today));
+    },
+    secondary: plan && {
+      label: t('remove'),
+      cls: 'btn-danger-quiet',
+      run: () => change(t('planRemoved', { day: dayName(plan.from) }), (plans) => plans),
+    },
   });
 }
 

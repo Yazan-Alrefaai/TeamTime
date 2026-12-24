@@ -32,6 +32,7 @@ const screens = (state) => [
   ['setup', (more) => tt.open({ time, size: WHOLE, ...more })],
   ['a day', async (more) => { await tt.open({ state, time, ...more }); await tt.click('#day-2026-12-15'); await still(); }],
   ['adding days off', async (more) => { await tt.open({ state, tab: 'daysOff', time, ...more }); await tt.click('#add-off'); await still(); }],
+  ['adding planned hours', async (more) => { await tt.open({ state, tab: 'settings', time, ...more }); await tt.click('#plan-other-day'); await still(); }],
   ['a message', async (more) => { await tt.open({ state, time, ...more }); await tt.click('#day-2026-12-15'); await tt.submit(); await tt.noDialog(); await still(); }],
 ];
 const still = () => tt.until(() => !document.getAnimations().length);

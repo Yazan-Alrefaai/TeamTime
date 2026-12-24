@@ -5,15 +5,19 @@ import { daysOffByDay } from './daysoff.js';
 
 export const DAY_MINUTES = 1440;
 
-/** Planned minutes for a day, from the plan that was in force then. */
-export function planOn(plans, day) {
-  const plan = plans.findLast((p) => p.from <= day) ?? plans[0];
-  return plan.minutes[weekday(day)];
-}
+/** The plan in force on a day: its minutes for each weekday, from Sunday. */
+export const weekPlanOn = (plans, day) => (plans.findLast((p) => p.from <= day) ?? plans[0]).minutes;
 
-/** Use a new plan from one day on. Earlier days keep the plan they were worked under. */
-export function changePlan(plans, from, minutes) {
-  return [...plans.filter((p) => p.from < from), { from, minutes }];
+/** Planned minutes for a day, from the plan that was in force then. */
+export const planOn = (plans, day) => weekPlanOn(plans, day)[weekday(day)];
+
+/**
+ * Use a new plan from one day on. Earlier days keep the plan they were worked under. Plans that began after that day
+ * are replaced, but ones that are still to come stay.
+ */
+export function changePlan(plans, from, minutes, today = from) {
+  const known = from > today ? from : today;
+  return [...plans.filter((p) => p.from < from), { from, minutes }, ...plans.filter((p) => p.from > known)];
 }
 
 export const elapsed = (active, now) => Math.max(0, Math.floor((now - active.since) / 60_000));
