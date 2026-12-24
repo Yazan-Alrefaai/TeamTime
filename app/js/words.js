@@ -8,10 +8,20 @@ let format = {};
 
 export const languages = { en: 'English', ar: 'العربية' };
 
+/**
+ * Arabic as in the first Arabic-speaking country among the device's languages: December is ديسمبر in Egypt and the Gulf,
+ * and كانون الأول in Syria and the countries around it, which it also is when no country is given.
+ */
+function arabic(languages) {
+  const country = languages.map((tag) => /^ar-([a-z]{2})$/i.exec(tag)?.[1]).find(Boolean) ?? 'SY';
+  // Saudi Arabia's own calendar is the Islamic one, and some countries' own digits aren't the Latin ones.
+  return `ar-${country}-u-ca-gregory-nu-latn`;
+}
+
 /** Times follow the device's 12 or 24-hour setting, the same as its time pickers do. */
-export function setLanguage(next, device = 'en-GB') {
+export function setLanguage(next, device = 'en-GB', languages = [device]) {
   lang = next;
-  const locale = lang === 'ar' ? 'ar-SY-u-nu-latn' : device.startsWith('en') ? device : 'en-GB';
+  const locale = lang === 'ar' ? arabic(languages) : device.startsWith('en') ? device : 'en-GB';
   const { hourCycle } = new Intl.DateTimeFormat(device, { hour: 'numeric' }).resolvedOptions();
   const twelveHour = hourCycle === 'h11' || hourCycle === 'h12';
   const date = (options) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options });

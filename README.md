@@ -67,7 +67,7 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 - **Your rules:** your planned hours, vacation days a year, free hours a month and the holidays your office takes are in **Settings**.
 - **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
 - **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals. Below the table it says whose month it is, how far ahead of or behind the plan, and how many free hours were used.
-- **Language:** English or Arabic, in Settings.
+- **Language:** English or Arabic, in Settings. Arabic month names are the ones used in the country of your browser's Arabic, for example ديسمبر with Arabic (Egypt), and otherwise كانون الأول.
 
 Eid dates come from the Umm al-Qura calendar. The announced date can be a day earlier or later. When it is, choose the holiday in **Days off** and correct its dates.
 
@@ -228,6 +228,8 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 **أسابيع وأشهر أخرى:** تنقلك الأسهم في صفحتي «الأسبوع» و«الشهر» إلى أسبوع أو شهر آخر، واختيار الصفحة من جديد يعيدك إلى اليوم.
 
 **تصدير إلى Excel:** من صفحة «الشهر» تحفظ جدولًا بكل أوقات البداية والنهاية وساعات كل يوم والمجموع. وتحت الجدول اسمك والشهر، ومدى تقدمك أو تأخرك عن الخطة، وما استخدمته من ساعاتك الحرة.
+
+**أسماء الأشهر:** تظهر بحسب بلد اللغة العربية المختارة في متصفحك، مثل «ديسمبر» مع العربية (مصر)، وإلا فتظهر «كانون الأول».
 
 **أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك.
 

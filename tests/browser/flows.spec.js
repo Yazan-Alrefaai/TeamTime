@@ -968,6 +968,15 @@ describe('the rest', () => {
     assert.match(await left(), /day off/);
   });
 
+  test('someone in the Gulf or Egypt sees the month names used there', async () => {
+    const inMonth = async (languages) => {
+      await tt.open({ state: person({ lang: 'ar' }), tab: 'month', storage: { 'test:languages': JSON.stringify(languages) } });
+      return tt.text('#view-title');
+    };
+    assert.equal(await inMonth(['en-US', 'ar-EG']), 'ديسمبر 2026');
+    assert.equal(await inMonth(['ar']), 'كانون الأول 2026');
+  });
+
   test('a change in another window shows here at once', async () => {
     await tt.open({ state: person() });
     await tt.run(() => {

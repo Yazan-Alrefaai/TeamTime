@@ -47,7 +47,7 @@ function openStorage() {
 }
 
 function applyLanguage(lang) {
-  setLanguage(lang, navigator.language);
+  setLanguage(lang, navigator.language, navigator.languages);
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 }
