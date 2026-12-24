@@ -419,7 +419,7 @@ export function settingsView(app) {
     shareGroup(state, today),
     backupGroup(app, today),
     installPlace(app, () => installOffer(app)),
-    h('p', { class: 'note version' }, t('version', { v: app.version }), ' · ', h('a', { href: GUIDE[state.lang] ?? GUIDE.en, id: 'guide', target: '_blank', rel: 'noopener' }, t('guide'))),
+    h('p', { class: 'note version' }, t('version', { v: app.version }), ' · ', h('a', { href: GUIDE[document.documentElement.lang], id: 'guide', target: '_blank', rel: 'noopener' }, t('guide'))),
   );
 }
 
