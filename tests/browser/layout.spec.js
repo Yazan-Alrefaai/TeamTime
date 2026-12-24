@@ -234,6 +234,11 @@ describe('on paper', () => {
           assert.deepEqual([left, right], [0, size[0]], 'the page has the whole sheet');
           assert.match(await tt.text('main'), lang === 'ar' ? /سامي/ : /Sami/, 'whose hours these are');
           assert.deepEqual(await tt.run(look), []);
+          // Today has a box too, though browsers don't print its tint.
+          if (tab === 'month') {
+            const [now, other] = await tt.run(() => ['17', '16'].map((n) => getComputedStyle(document.getElementById(`cell-2026-12-${n}`)).borderBottomColor));
+            assert.equal(now, other);
+          }
           // On white paper with dark letters, from a computer with a dark theme too.
           assert.deepEqual(pixels(await tt.browser.picture()).at(1, 1), [255, 255, 255]);
           const ink = await tt.run(() => getComputedStyle(document.querySelector('h2#view-title')).color.match(/\d+/g).map(Number));
