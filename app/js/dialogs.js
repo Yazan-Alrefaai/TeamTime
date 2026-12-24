@@ -212,7 +212,8 @@ export function openDay(app, day) {
       boxToChange(p, entry, row, msAt(row === activeRow ? clockDay : day, entry.in) > now).focus();
       return false;
     }
-    return app.change(t('daySaved', { day: fullDay(clockDay) }), (s) => {
+    // The dialog's day, whatever day the clock moved to: its rows and its mark are saved too.
+    return app.change(t('daySaved', { day: fullDay(day) }), (s) => {
       if (checked.length) s.days[day] = checked.sort((a, b) => a.in - b.in);
       else delete s.days[day];
       if (stopped && lastNight) s.days[yesterday] = [...(s.days[yesterday] ?? []), stopped].sort((a, b) => a.in - b.in);

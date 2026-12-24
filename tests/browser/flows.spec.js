@@ -629,6 +629,18 @@ describe('a night shift', () => {
     assert.deepEqual(saved.days, { ...before, [WEDNESDAY]: [{ in: 1320, out: 1800 }] });
   });
 
+  test('the message after saving names the day that was edited, also when the clock moved to last night', async () => {
+    await tt.open({ state: person({ days: before, active: { day: TODAY, in: 60 } }), time: '02:00' });
+    await correct('22:00');
+    // Today's own mark goes with the same save.
+    await tt.click('#day-kind-sick');
+    await tt.submit();
+    await tt.noDialog();
+    assert.match(await tt.text('#toast'), /^Saved: Thursday, December 17\./);
+    const saved = await tt.saved();
+    assert.deepEqual([saved.active.day, saved.marks], [WEDNESDAY, { [TODAY]: 'sick' }]);
+  });
+
   test('a start that is too far back or on top of other hours is explained', async () => {
     const days = { ...before, [WEDNESDAY]: [{ in: 780, out: 1380 }] };
     await tt.open({ state: person({ days, active: { day: TODAY, in: 60 } }), time: '01:30' });
