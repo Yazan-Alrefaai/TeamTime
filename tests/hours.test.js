@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays, dayOf, fullYear, isDay, monthRange, msAt, weekRange, weekday } from '../app/js/dates.js';
 import {
-  averageDay, changePlan, dayBalance, daysIn, entryProblems, finish, likelyEnd, looksForgotten, planOn, stillToWork, sumUp,
-  toEntry, usualStart,
+  averageDay, changePlan, clockProblem, dayBalance, daysIn, entryProblems, finish, likelyEnd, looksForgotten, planOn, startsLastNight,
+  stillToWork, sumUp, toEntry, usualStart,
 } from '../app/js/hours.js';
 import { newState } from '../app/js/store.js';
 
@@ -150,7 +150,15 @@ test('a clock left running for days counts as one day, and stopping it always as
   assert.equal(days[4].worked, 0);
   const stillWorking = { ...active, stillWorkingAt: now - 60_000 };
   assert.equal(looksForgotten(stillWorking, 10 * H, now), true);
-  assert.equal(looksForgotten({ ...active, stillWorkingAt: msAt(SUN, 21 * H) }, 10 * H, msAt(day(1), 8 * H)), false);
+});
+
+test('“I’m still working”, said in the evening, no longer counts the next morning', () => {
+  const active = { day: SUN, in: 9 * H, since: msAt(SUN, 9 * H) };
+  const said = (at, now) => looksForgotten({ ...active, stillWorkingAt: at }, 10 * H, now);
+  assert.equal(said(msAt(SUN, 23 * H), msAt(SUN, 24 * H - 1)), false);
+  assert.equal(said(msAt(SUN, 23 * H), msAt(day(1), 1 * H)), false, 'midnight alone doesn’t ask again');
+  assert.equal(said(msAt(SUN, 23 * H), msAt(day(1), 8 * H)), true);
+  assert.equal(said(msAt(day(1), 8 * H), msAt(day(1), 8 * H + 20)), true, 'earlier versions let people say it the next day');
 });
 
 test('edited hours are checked for gaps, overlaps and the future', () => {
@@ -175,6 +183,28 @@ test('edited hours cannot overlap the running clock', () => {
   assert.deepEqual(entryProblems(state, addDays(SUN, -1), [entry(9, 17)], now), [null], 'the day before is free');
 });
 
+test('a running clock’s start is checked like any other hours', () => {
+  const now = msAt(day(1), 10 * H);
+  const state = stateWith({ days: { [SUN]: [{ in: 21 * H, out: 26 * H }] }, active: { day: day(1), in: 9 * H, since: msAt(day(1), 9 * H) } });
+  const problem = (start, entries = []) => clockProblem(state, day(1), { in: start, out: null }, entries, now);
+  assert.equal(problem(1 * H), 'overlap', "last night's work ran until 02:00");
+  assert.equal(problem(2 * H), null, 'touching is fine');
+  assert.equal(problem(7 * H, [entry(6, 8)]), 'overlap');
+  assert.equal(problem(8 * H, [entry(6, 8)]), null);
+  assert.equal(problem(10 * H), null, 'just now');
+  assert.equal(problem(11 * H), 'future');
+  assert.equal(problem(null), 'missing');
+});
+
+test('a start later than now means last night, unless that would be too long ago', () => {
+  const starts = (start, now) => startsLastNight(day(1), start, 8 * H, msAt(day(1), now));
+  assert.equal(starts(22 * H, 1 * H), true);
+  assert.equal(starts(1 * H, 1 * H), false);
+  assert.equal(starts(30, 1 * H), false);
+  assert.equal(starts(11 * H, 10 * H), false, 'that would be 23 hours');
+  assert.equal(starts(null, 1 * H), false);
+});
+
 test('an end before the start means the next day', () => {
   assert.deepEqual(toEntry(22 * H, 2 * H), { in: 22 * H, out: 26 * H });
   assert.deepEqual(toEntry(9 * H, 17 * H), { in: 9 * H, out: 17 * H });
@@ -192,6 +222,22 @@ test('a day can be over or under its plan once it’s over, and only over before
   assert.equal(dayBalance(d(7 * H, 8 * H, day(2)), day(2)), 0, 'today isn’t over');
   assert.equal(dayBalance(d(9 * H, 8 * H, day(2)), day(2)), H);
   assert.equal(dayBalance(d(0, 8 * H, day(3)), day(2)), 0);
+});
+
+test('a night shift that is still running counts like today: not behind, and a workday that is left', () => {
+  // Tuesday 22:00, looked at on Wednesday 02:00, with Sunday and Monday as planned.
+  const state = stateWith({
+    days: { [day(0)]: [entry(8, 18)], [day(1)]: [entry(9, 16)] },
+    active: { day: day(2), in: 22 * H, since: msAt(day(2), 22 * H) },
+  });
+  const now = msAt(day(3), 2 * H);
+  const days = week(state, now);
+  assert.equal(days[2].worked, 4 * H);
+  assert.equal(dayBalance(days[2], day(3)), 0);
+  assert.equal(sumUp(days, day(3)).balance, 0);
+  // 2h of Tuesday, 6h on Wednesday and Thursday, 5h on Saturday.
+  assert.deepEqual(stillToWork(days, day(3)), { left: 19 * H, workdays: 4, perDay: 285 });
+  assert.equal(dayBalance(week(state, msAt(day(3), 5 * H))[2], day(3)), H, 'over its plan it counts, as it does today');
 });
 
 test('what is left of a period is spread over the workdays that are left, today included', () => {

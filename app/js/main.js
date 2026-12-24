@@ -3,7 +3,7 @@
 import { dayOf, minuteOf } from './dates.js';
 import { createClock } from './clock.js';
 import { openDay, openDayOff, openForgotten, openRules } from './dialogs.js';
-import { finish, looksForgotten, planOn } from './hours.js';
+import { finish, GAP, looksForgotten, planOn } from './hours.js';
 import { setupScreen } from './setup.js';
 import { dueReminder } from './reminders.js';
 import { holidayEntries, readRules, rulesInLink } from './rules.js';
@@ -282,14 +282,22 @@ function run(storage) {
     } catch {
       return; // With no record of it, it would come back every minute.
     }
-    if (due.kind === 'stop') notify(t('doneToday', { h: duration(due.minutes) }), t('remindStopBody'), due.id);
+    if (due.kind === 'stop') {
+      const { day } = store.state.active;
+      const h = duration(due.minutes);
+      notify(day === dayOf(app.now) ? t('doneToday', { h }) : t('doneOn', { h, day: weekdayName(day) }), t('remindStopBody'), due.id);
+    }
     else notify(t('remindStart'), t('remindStartBody', { time: timeOfDay(due.time) }), due.id);
   }
 
   function markSeen() {
     if (!store.state?.active) return;
+    const { active, plans } = store.state;
+    const now = Date.now();
+    // Opened again after the person had left: until they say when that was, the last time before it is what helps them.
+    if (now - app.lastSeen() > GAP && looksForgotten(active, planOn(plans, active.day), now)) return;
     try {
-      storage.setItem(SEEN_KEY, String(Date.now()));
+      storage.setItem(SEEN_KEY, String(now));
     } catch {
       // Only a hint for later, so a full storage doesn't matter here.
     }
@@ -479,7 +487,6 @@ function run(storage) {
     shownMinute = minute;
     showChanges();
     const { active, plans } = store.state;
-    // The dialog reads when the app was last open, so that is only updated after it.
     if (active && !snoozed && looksForgotten(active, planOn(plans, active.day), app.now)) askForgotten();
     else remind();
     markSeen();

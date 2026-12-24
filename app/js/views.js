@@ -4,7 +4,7 @@ import { addDays, dayOf, fullYear, isDay, makeDay, monthRange, weekRange, yearOf
 import { listDaysOff } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import {
-  averageDay, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, withFreeTime,
+  averageDay, changePlan, DAY_MINUTES, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, withFreeTime,
 } from './hours.js';
 import { rulesLink, rulesOf } from './rules.js';
 import { button, choice, field, h, icon, meter, toast } from './ui.js';
@@ -77,7 +77,8 @@ function dayPlan(d, today, started) {
 }
 
 function dayRow(app, d, today, longest) {
-  const times = d.entries.map((e) => `${timeOfDay(e.in)} – ${timeOfDay(e.out)}`);
+  const endOf = (e) => (e.out > DAY_MINUTES ? t('timeNextDay', { time: timeOfDay(e.out) }) : timeOfDay(e.out));
+  const times = d.entries.map((e) => `${timeOfDay(e.in)} – ${endOf(e)}`);
   if (d.running) times.push(`${timeOfDay(d.running.in)} – ${t('now')}`);
   let status = null;
   if (d.off) status = offTag(d.off);
@@ -127,7 +128,7 @@ export function weekView(app) {
         'div',
         { class: 'total' },
         h('b', {}, t('total')),
-        h('span', { class: 'row-body' }, counts && from <= today && h('span', { class: 'total-standing' }, standing(total, to < today)), counts && meter(total.worked, total.target)),
+        h('span', { class: 'row-body' }, counts && from <= today && h('span', { class: 'total-standing' }, standing(total, to < today && !days.some((d) => d.running))), counts && meter(total.worked, total.target)),
         h('span', { class: 'row-hours' }, h('b', {}, duration(total.worked)), total.target > 0 && h('span', {}, t('of', { h: duration(total.target) }))),
       ),
     ),
@@ -229,7 +230,7 @@ export function monthView(app) {
       stat(t('workedLabel'), duration(total.worked), {
         of: total.target > 0 && duration(total.target),
         bar: meter(total.worked, total.target),
-        note: month.from <= today && (total.worked > 0 || total.target > 0) && standing(total, isOver),
+        note: month.from <= today && (total.worked > 0 || total.target > 0) && standing(total, isOver && !days.some((d) => d.running)),
       }),
       monthAhead(days, today, isOver),
       state.freeMinutes > 0 && freeHours(total, isOver),

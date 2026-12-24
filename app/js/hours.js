@@ -1,9 +1,11 @@
 // Hours worked, hours planned, and how they compare. Everything is in whole minutes.
 
-import { addDays, dayOf, daysBetween, eachDay, makeDay, minuteOf, weekday } from './dates.js';
+import { addDays, dayOf, daysBetween, eachDay, makeDay, minuteOf, msAt, weekday } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
 
 export const DAY_MINUTES = 1440;
+/** When TeamTime was last open longer ago than this, in milliseconds, it was closed or asleep in between. */
+export const GAP = 15 * 60_000;
 
 /** Planned minutes for a day, from the plan that was in force then. */
 export function planOn(plans, day) {
@@ -41,10 +43,13 @@ export function daysIn(state, team, from, to, now) {
   });
 }
 
-/** How far over (+) or under (-) its plan a day is. Today and later days only count once they go over. */
+/**
+ * How far over (+) or under (-) its plan a day is. Today and later days only count once they go over, and so does a day
+ * whose clock still runs, for example a night shift after midnight.
+ */
 export function dayBalance(d, today) {
   const difference = d.worked - d.target;
-  return d.day < today ? difference : Math.max(0, difference);
+  return d.day < today && !d.running ? difference : Math.max(0, difference);
 }
 
 /** Totals for a list of days. `balance` is how far ahead (+) or behind (-) the plan the person is. */
@@ -59,11 +64,14 @@ export function sumUp(days, today) {
   return total;
 }
 
-/** What is missing to finish the plan for these days, and the workdays left to do it. Today is one until its hours are done. */
+/**
+ * What is missing to finish the plan for these days, and the workdays left to do it. Today is one until its hours are done,
+ * and so is yesterday while its clock still runs.
+ */
 export function stillToWork(days, today) {
   const { worked, target } = sumUp(days, today);
   const left = Math.max(0, target - worked);
-  const workdays = days.filter((d) => d.day >= today && d.worked < d.target).length;
+  const workdays = days.filter((d) => (d.day >= today || d.running) && d.worked < d.target).length;
   return { left, workdays, perDay: workdays ? Math.round(left / workdays) : 0 };
 }
 
@@ -120,9 +128,15 @@ export function finish(active, now) {
   return { in: active.in, out: Math.abs(wall - real) <= 1 ? wall : real };
 }
 
-/** True when the clock has run so long that stopping was probably forgotten. After a whole day it certainly was. */
+/**
+ * True when the clock has run so long that stopping was probably forgotten. After a whole day it certainly was.
+ * Someone who said they were still working isn't asked again for as long. But said in the evening, it is no answer for
+ * the next morning, so past midnight it only holds for three hours.
+ */
 export function looksForgotten(active, plan, now) {
-  const since = Math.max(active.since, active.stillWorkingAt ?? 0);
+  const said = active.stillWorkingAt ?? 0;
+  const holds = dayOf(said) === active.day && (dayOf(now) === active.day || now - said < 3 * 3_600_000);
+  const since = holds ? Math.max(active.since, said) : active.since;
   return elapsed(active, now) >= DAY_MINUTES || (now - since) / 60_000 >= Math.max(12 * 60, plan + 3 * 60);
 }
 
@@ -135,6 +149,27 @@ export function likelyEnd(active, remaining, now) {
 export function toEntry(start, end) {
   if (start == null || end == null) return { in: start, out: end };
   return { in: start, out: end < start ? end + DAY_MINUTES : end };
+}
+
+/**
+ * True when the start someone gives their running clock is later than now, so it means last night: they pressed Start
+ * after midnight. Not when that would be so long ago that it's more likely a mistake.
+ */
+export function startsLastNight(today, start, plan, now) {
+  if (start == null || msAt(today, start) <= now) return false;
+  const day = addDays(today, -1);
+  return !looksForgotten({ day, in: start, since: msAt(day, start) }, plan, now);
+}
+
+/**
+ * What is wrong with new times for the running clock. Without an end it still runs, and is checked up to now.
+ * `entries` are the other hours of the day it starts on.
+ */
+export function clockProblem(state, day, { in: start, out }, entries, now) {
+  const end = minutesAfter(day, now);
+  if (out === null && start === end) return null; // Nothing to overlap yet.
+  const until = start > end ? Infinity : end;
+  return entryProblems({ ...state, active: null }, day, [...entries, { in: start, out: out ?? until }], now).at(-1);
 }
 
 /** What is wrong with each edited entry: 'missing', 'same', 'future', 'overlap' or null. */

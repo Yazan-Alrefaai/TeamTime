@@ -1,8 +1,10 @@
 // Dialogs for correcting a day, adding days off and closing a forgotten clock.
 
-import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
+import { addDays, dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
-import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
+import {
+  clockProblem, DAY_MINUTES, elapsed, entryProblems, GAP, likelyEnd, planOn, startsLastNight, toEntry, usualStart,
+} from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
 import { button, choice, field, h, icon, openDialog, toast } from './ui.js';
@@ -35,10 +37,13 @@ export function openDay(app, day) {
   const activeError = h('p', { class: 'error', role: 'alert' });
   const toEntries = () => rows.map((r) => toEntry(fromClock(r.start), fromClock(r.end)));
   const isWhole = (e) => e.in != null && e.out != null && e.out !== e.in;
+  const yesterday = addDays(day, -1);
+  /** Whether the running clock's new start is last night. The clock then moves to that day. */
+  const isLastNight = () => Boolean(active) && startsLastNight(day, fromClock(activeStart), planOn(state.plans, yesterday), now);
 
   /** Several times on one day are added up, so nobody has to. */
   function addUp() {
-    const stopped = active ? [toEntry(fromClock(activeStart), fromClock(activeEnd))] : [];
+    const stopped = active && !isLastNight() ? [toEntry(fromClock(activeStart), fromClock(activeEnd))] : [];
     const whole = [...toEntries(), ...stopped].filter(isWhole);
     sum.textContent = whole.length > 1 ? t('dayTotal', { h: duration(whole.reduce((all, e) => all + e.out - e.in, 0)) }) : '';
   }
@@ -80,10 +85,12 @@ export function openDay(app, day) {
     list.replaceChildren(...rows.map(drawRow));
     if (active) {
       const length = h('span', { class: 'entry-now' });
+      const moved = h('p', { class: 'note', role: 'status' });
       const measure = () => {
         const e = toEntry(fromClock(activeStart), fromClock(activeEnd));
         length.textContent = isWhole(e) ? duration(e.out - e.in) : t('stillRunning');
         activeError.textContent = '';
+        moved.textContent = isLastNight() ? t('startedYesterday', { day: fullDay(yesterday) }) : '';
         addUp();
       };
       measure();
@@ -97,6 +104,7 @@ export function openDay(app, day) {
           length,
           activeError,
         ),
+        moved,
         h('p', { class: 'note' }, t('stopEarlier')),
       );
     }
@@ -126,13 +134,17 @@ export function openDay(app, day) {
     const activeIn = active && fromClock(activeStart);
     // An end time on the running clock stops it then, and that time is checked like any other entry.
     const stopped = active && activeEnd ? toEntry(activeIn, fromClock(activeEnd)) : null;
-    const checked = stopped ? [...entries, stopped] : entries;
+    const lastNight = isLastNight();
+    const clockDay = lastNight ? yesterday : day;
+    const checked = stopped && !lastNight ? [...entries, stopped] : entries;
     const problems = entryProblems(stopped ? { ...state, active: null } : state, day, checked, now, activeIn ?? active?.in);
-    const rowProblems = stopped ? problems.slice(0, -1) : problems;
+    const rowProblems = problems.slice(0, entries.length);
     let activeProblem = null;
-    if (active && activeIn == null) activeProblem = 'missing';
-    else if (active && msAt(day, activeIn) > now) activeProblem = 'future';
-    else if (stopped) activeProblem = problems.at(-1);
+    if (active && (stopped || activeIn !== active.in)) {
+      const edited = { ...state, days: { ...state.days, [day]: entries.filter(isWhole) } };
+      const others = lastNight ? state.days[yesterday] ?? [] : entries;
+      activeProblem = clockProblem(edited, clockDay, stopped ?? { in: activeIn, out: null }, others, now);
+    }
     if (activeProblem || rowProblems.some(Boolean)) {
       draw();
       rowProblems.forEach((p, i) => { if (p) rows[i].error.textContent = t(p); });
@@ -140,11 +152,12 @@ export function openDay(app, day) {
       rows[rowProblems.findIndex(Boolean)]?.input.focus();
       return false;
     }
-    return app.change(t('daySaved', { day: fullDay(day) }), (s) => {
+    return app.change(t('daySaved', { day: fullDay(clockDay) }), (s) => {
       if (checked.length) s.days[day] = checked.sort((a, b) => a.in - b.in);
       else delete s.days[day];
+      if (stopped && lastNight) s.days[yesterday] = [...(s.days[yesterday] ?? []), stopped].sort((a, b) => a.in - b.in);
       if (stopped) s.active = null;
-      else if (s.active && active && activeIn !== active.in) Object.assign(s.active, { in: activeIn, since: msAt(day, activeIn) });
+      else if (s.active && active && activeIn !== active.in) Object.assign(s.active, { day: clockDay, in: activeIn, since: msAt(clockDay, activeIn) });
       if (kind === usualKind) delete s.marks[day];
       else s.marks[day] = kind;
     });
@@ -253,7 +266,7 @@ export function openForgotten(app, { oncancel }) {
 
   // If the app stopped being open well before now, but less than a day after the start, offer that time.
   const seen = app.lastSeen();
-  const lastOpen = seen > active.since && seen - active.since < DAY_MINUTES * 60_000 && now - seen > 15 * 60_000 && button(
+  const lastOpen = seen > active.since && seen - active.since < DAY_MINUTES * 60_000 && now - seen > GAP && button(
     t('lastOpen', { time: timeOfDay(minuteOf(seen)) }),
     () => {
       input.value = toClock(minuteOf(seen));
@@ -283,8 +296,8 @@ export function openForgotten(app, { oncancel }) {
       }
       return app.stopWith(e);
     },
-    // Nobody is still working after a whole day, and a clock kept on from there would only record nonsense.
-    secondary: elapsed(active, now) < DAY_MINUTES && {
+    // Someone who is at work the next day means that day's work, and the clock would add the night to it.
+    secondary: active.day === dayOf(now) && {
       label: t('stillWorking'),
       replacesCancel: true,
       run: () => app.update((s) => { if (s.active) s.active.stillWorkingAt = now; }),

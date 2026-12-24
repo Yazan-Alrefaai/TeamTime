@@ -500,6 +500,7 @@ dialog footer { position: sticky; inset-block-end: 0; display: flex; flex-wrap: 
 dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; }
 .entries { display: grid; gap: 10px; margin-block: 8px 12px; }
 .entries .note { margin: 0; }
+.entries .note:empty { display: none; }
 .entries:empty { display: none; }
 .entry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* Time fields size themselves to the device's 12 or 24-hour format. */
