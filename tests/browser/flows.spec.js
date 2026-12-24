@@ -845,6 +845,32 @@ describe('days off', () => {
     assert.deepEqual(await sides(), { Trip: '32h off', Christmas: '8h off', 'New Year’s Day': 'Falls on a day off' });
   });
 
+  test('vacation booked for next year is counted in next year’s own days', async () => {
+    const spring = { id: 'spring', name: 'Spring', kind: 'vacation', from: '2027-04-18', to: '2027-04-21', yearly: false };
+    await tt.open({ state: person(), tab: 'daysOff' });
+    assert.ok(await tt.has('#vacation-2026'));
+    assert.equal(await tt.has('#vacation-2027'), false);
+    await tt.open({ state: person({ daysOff: [spring] }), tab: 'daysOff' });
+    assert.match(await tt.text('#vacation-2026'), /in 2026 10 of 10 days 0 taken, 0 coming up/);
+    assert.match(await tt.text('#vacation-2027'), /in 2027 6 of 10 days 0 taken, 4 coming up/);
+  });
+
+  test('around New Year the page says what becomes of the vacation days that are left', async () => {
+    const trip = { id: 'trip', name: 'Trip', kind: 'vacation', from: '2026-12-28', to: '2026-12-30', yearly: false };
+    const state = person({ daysOff: [trip] });
+    const card = async (day, who = state) => {
+      await tt.open({ state: who, day, tab: 'daysOff' });
+      return tt.text(`#vacation-${day.slice(0, 4)}`);
+    };
+    assert.match(await card('2026-12-31'), /7 of 10 days 3 taken, 0 coming up The days left aren’t added to 2027, which starts again with 10 days\.$/);
+    assert.match(await card('2027-01-01'), /in 2027 10 of 10 days 0 taken, 0 coming up 2026: 3 of 10 days taken$/);
+    assert.match(await card('2027-03-01'), /0 coming up$/);
+    assert.match(await card('2027-09-30'), /0 coming up$/);
+    // Nothing to say about a year before the person had TeamTime, nor about days that are all used.
+    assert.match(await card('2027-01-10', person({ startDate: '2027-01-05' })), /0 coming up$/);
+    assert.match(await card('2026-12-31', person({ daysOff: [trip], vacationDays: 3 })), /0 coming up$/);
+  });
+
   test('a holiday can be moved for a year, skipped and put back', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     const row = `[id="off-${encodeURIComponent('christmas@2026')}"]`;

@@ -65,6 +65,9 @@ test('every kind of day is described in words, for people who can’t see its bu
   assert.equal(d({ plan: 0, target: 0 }), 'Wednesday 16 December: no work planned');
   assert.equal(d({ plan: 0, target: 0, worked: 120 }), 'Wednesday 16 December: 2h, no work planned');
   assert.equal(d({ target: 0, off: { kind: 'sick' } }), 'Wednesday 16 December: Sick day');
+  // Someone who worked on a day off hears both.
+  assert.equal(d({ target: 0, off: { kind: 'sick' }, worked: 540 }), 'Wednesday 16 December: Sick day, 9h');
+  assert.equal(d({ plan: 0, target: 0, off: { kind: 'holiday', festival: 'christmas' }, worked: 120 }), 'Wednesday 16 December: Christmas, 2h');
   assert.equal(countWorkdays(1), '1 workday');
   assert.equal(countWorkdays(8), '8 workdays');
 });

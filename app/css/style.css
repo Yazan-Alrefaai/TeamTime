@@ -373,6 +373,8 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
   .arrows ~ .page-actions:not(:empty) { flex: 1 1 100%; }
   .arrows ~ .page-actions .btn { flex: 1; }
 }
+.allowance { display: grid; }
+.allowance-turn { display: block; }
 /* One block for each vacation day: free, then coming up, then taken. */
 .allowance-days { display: flex; gap: 4px; margin-block: 10px 6px; }
 .allowance-days[data-many] { gap: min(4px, .5%); }

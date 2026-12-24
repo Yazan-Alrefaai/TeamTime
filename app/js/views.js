@@ -298,9 +298,19 @@ function dayOffYears(app, list, thisYear) {
   ]);
 }
 
-/** The year's vacation days, one block each: still free, coming up, and taken. */
-function vacationCard(state, team, today) {
+/** What becomes of the vacation days that are left, while a year is ending. Early in the next one, how many were taken. */
+function yearsTurn(state, team, today, left) {
   const year = yearOf(today);
+  const month = Number(today.slice(5, 7));
+  const days = countDays(state.vacationDays);
+  if (month >= 10 && left > 0) return t('vacationEnds', { year: year + 1, days });
+  if (month > 2) return null;
+  const taken = vacationDaysUsed(state, team, year - 1);
+  return (taken > 0 || yearOf(state.startDate) < year) && t('vacationLast', { year: year - 1, taken, days });
+}
+
+/** A year's vacation days, one block each: still free, coming up, and taken. */
+function vacationCard(state, team, today, year) {
   const used = vacationDaysUsed(state, team, year);
   const taken = vacationDaysUsed(state, team, year, today);
   const left = state.vacationDays - used;
@@ -308,10 +318,11 @@ function vacationCard(state, team, today) {
     if (i < left) return 'left';
     return i < state.vacationDays - taken ? 'booked' : 'taken';
   };
-  return h('div', { class: 'allowance' }, stat(t('vacationYear', { year }), String(Math.max(0, left)), {
+  const turn = year === yearOf(today) && yearsTurn(state, team, today, left);
+  return h('div', { class: 'allowance', id: `vacation-${year}` }, stat(t('vacationYear', { year }), String(Math.max(0, left)), {
     of: countDays(state.vacationDays),
     bar: h('span', { class: 'allowance-days', 'data-many': state.vacationDays > 30, 'aria-hidden': 'true' }, Array.from({ length: state.vacationDays }, (_, i) => h('span', { 'data-day': kindOf(i) }))),
-    note: [t('vacationSplit', { taken, booked: used - taken }), left < 0 && h('b', {}, ` ${t('vacationOver', { days: countDays(-left) })}`)],
+    note: [t('vacationSplit', { taken, booked: used - taken }), left < 0 && h('b', {}, ` ${t('vacationOver', { days: countDays(-left) })}`), turn && h('span', { class: 'allowance-turn' }, turn)],
   }));
 }
 
@@ -343,7 +354,10 @@ export function daysOffView(app) {
     'section',
     { 'aria-labelledby': 'view-title' },
     pageHead(t('daysOff'), {}, button(t('addDaysOff'), () => app.openDayOff(null), { cls: 'btn-main', iconName: 'plus', id: 'add-off' })),
-    state.vacationDays > 0 && vacationCard(state, team, today),
+    // Next year's days too, once some of them are booked.
+    state.vacationDays > 0 && h('div', { class: 'stats' }, [thisYear, thisYear + 1]
+      .filter((year) => year === thisYear || vacationDaysUsed(state, team, year) > 0)
+      .map((year) => vacationCard(state, team, today, year))),
     askEarlier && h('p', { class: 'note', id: 'earlier-note' }, t('earlierNote', { year: thisYear })),
     h('h3', {}, t('comingUp')),
     !coming.some((d) => d.from <= last) && h('p', { class: 'note' }, t('nothingComing')),

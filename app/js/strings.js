@@ -65,6 +65,7 @@ export const STRINGS = {
     dayOver: '{h} over {plan}',
     dayUnder: '{h} under {plan}',
     dayOffLabel: '{day}: {name}',
+    dayOffWorked: '{day}: {name}, {h}',
 
     workedLabel: 'Worked',
     plannedLabel: 'Planned',
@@ -111,6 +112,8 @@ export const STRINGS = {
     vacationYear: 'Vacation days left in {year}',
     vacationSplit: '{taken} taken, {booked} coming up',
     vacationOver: '{days} over',
+    vacationEnds: 'The days left aren’t added to {year}, which starts again with {days}.',
+    vacationLast: '{year}: {taken} of {days} taken',
     kindNote: 'Vacation uses your yearly vacation days. Choose Holiday for days your office is closed.',
     shareTitle: 'Share your rules',
     shareNote: 'Send this link to the people you work with. When they open it, TeamTime starts with your planned hours, time off and festivals, and the holidays you added in Days off. They can still change anything.',
@@ -328,6 +331,7 @@ export const STRINGS = {
     dayOver: 'زيادة {h} على {plan}',
     dayUnder: 'نقص {h} عن {plan}',
     dayOffLabel: '{day}: {name}',
+    dayOffWorked: '{day}: {name}، {h}',
 
     workedLabel: 'المنجز',
     plannedLabel: 'المخطط',
@@ -374,6 +378,8 @@ export const STRINGS = {
     vacationYear: 'أيام الإجازة المتبقية في {year}',
     vacationSplit: 'أخذت منها {taken}، والقادم {booked}',
     vacationOver: 'زيادة {days}',
+    vacationEnds: 'لا تُضاف الأيام المتبقية إلى {year}، إذ يبدأ العدّ من جديد برصيد {days}.',
+    vacationLast: '{year}: أخذت {taken} من أصل {days}',
     kindNote: 'الإجازة تُحسب من أيام إجازتك السنوية. اختر «عطلة» للأيام التي يُغلق فيها مكتبك.',
     shareTitle: 'شارك قواعد عملك',
     shareNote: 'أرسل هذا الرابط إلى زملائك. عندما يفتحونه، يبدأ TeamTime بساعاتك المخططة والإجازات المسموحة والأعياد، والعطل التي أضفتها في صفحة «العطل». ويمكنهم تعديل أي شيء.',
