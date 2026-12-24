@@ -98,7 +98,7 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 - TeamTime saves everything in your browser, on your computer. There are no accounts, and nothing is sent to your team lead or anyone else. TeamTime only downloads the app itself and the team settings.
 - Nothing syncs between computers or browsers. Use TeamTime on one computer, in one browser.
 - **Save a backup** (**Settings > Save backup**) every few weeks. Always save one before you change computers or browsers, or clear your browser's data, because clearing it deletes TeamTime's hours too. TeamTime reminds you when your last backup is more than 30 days old.
-- **To move to another computer:** save a backup on the old one, install TeamTime on the new one, then choose **Restore backup**. It's on the first screen and in Settings. If there are hours on the new one already, TeamTime first shows whose backup it is and when it was saved, and offers **Undo** for a few seconds afterwards.
+- **To move to another computer:** save a backup on the old one, install TeamTime on the new one, then choose **Restore backup**. It's on the first screen and in Settings. If there are hours on the new one already, TeamTime first shows whose backup it is and when it was saved, and offers **Undo** for about 15 seconds afterwards.
 
 ## Using TeamTime at another company
 
@@ -256,4 +256,4 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. وتظهر تحت الرابط العطل التي سترسلها معه. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
 
-**بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة». وإذا كانت فيه ساعات من قبل، يعرض TeamTime أولًا صاحب النسخة وتاريخ حفظها، ثم يمكنك «التراجع» لبضع ثوانٍ.
+**بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة». وإذا كانت فيه ساعات من قبل، يعرض TeamTime أولًا صاحب النسخة وتاريخ حفظها، وبعد الاستعادة يظهر زر «تراجع» لنحو 15 ثانية.

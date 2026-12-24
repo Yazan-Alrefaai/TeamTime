@@ -1789,7 +1789,7 @@ describe('settings', () => {
     assert.equal(name, `TeamTime-backup-${TODAY}.json`);
     const saved = await tt.saved();
     assert.ok(saved.lastBackup);
-    assert.equal(await tt.text('#toast'), 'Backup saved.');
+    assert.equal(await tt.text('#toast'), 'Backup saved: \u2066TeamTime-backup-2026-12-17.json\u2069');
 
     await tt.click('#erase');
     await tt.submit();
