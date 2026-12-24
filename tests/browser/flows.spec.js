@@ -1354,7 +1354,7 @@ describe('days off', () => {
     const row = `[id="off-${encodeURIComponent('christmas@2026')}"]`;
     for (const [lang, name, usual] of [['en', 'Christmas', 'Use the worked-out dates'], ['ar', 'عيد الميلاد', 'استخدام التواريخ المحسوبة']]) {
       // 2025 is a year that the page lists anyway, from before the person started.
-      for (const day of ['2028-12-25', '2062-12-20', '2016-12-25', '2025-12-24']) {
+      for (const day of ['2028-12-25', '2062-12-20', '2016-12-25', '2025-12-24', '2025-12-25', '9999-12-30']) {
         await tt.open({ state: person({ lang }), tab: 'daysOff' });
         await tt.click(row);
         await tt.fill('#off-from', day);
@@ -1367,8 +1367,8 @@ describe('days off', () => {
         }, row);
         assert.equal(heading, day.slice(0, 4));
         assert.ok(text.includes(name), text);
-        // They are workdays, so it frees their hours.
-        assert.match(text, lang === 'en' ? /\dh( 30m)? off/ : /\d/, day);
+        // They are workdays, so it frees their hours. But 2025’s own Christmas has that day already.
+        if (day !== '2025-12-25') assert.match(text, lang === 'en' ? /\dh( 30m)? off/ : /\d/, day);
         await tt.click(row);
         await tt.run((label) => [...document.querySelectorAll('dialog button')].find((b) => b.textContent === label).click(), usual);
         await tt.noDialog();

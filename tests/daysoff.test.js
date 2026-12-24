@@ -138,6 +138,14 @@ test('a holiday moved to another year is off there, however far away, and is fou
   assert.equal(daysOffByDay(state, team, '2062-12-25', '2062-12-25').get('2062-12-25').key, 'christmas@2062', 'that year’s own stays');
 });
 
+test('a day in the last year that a date box can give does no harm', () => {
+  for (const day of ['9998-12-25', '9999-12-25', '9999-12-31']) {
+    const state = stateWith({ festivals: { christmas: 1 }, changes: { 'christmas@2026': { from: day, to: day } } });
+    assert.deepEqual(ownOutside(state, TEAM, '2025-01-01', '2027-12-31').map((d) => d.from), [day]);
+    assert.deepEqual([...daysOffByDay(state, TEAM, day, day).keys()], [day]);
+  }
+});
+
 test('own days off can repeat every year, from the first year on', () => {
   const state = stateWith({
     daysOff: [{ id: 'a', name: 'Anniversary', kind: 'holiday', from: '2026-12-30', to: '2027-01-02', yearly: true }],

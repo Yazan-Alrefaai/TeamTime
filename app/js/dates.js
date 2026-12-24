@@ -24,11 +24,8 @@ export const weekday = (day) => new Date(toUtc(day)).getUTCDay(); // 0 is Sunday
 /** The day as a Date for Intl formatters that use timeZone 'UTC'. */
 export const utcDate = (day) => new Date(toUtc(day));
 
-export function eachDay(from, to) {
-  const days = [];
-  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
-  return days;
-}
+/** Never goes past the last day, because the one after 31 December 9999 isn't a day any more. */
+export const eachDay = (from, to) => Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => addDays(from, i));
 
 export function weekRange(day, weekStart) {
   const from = addDays(day, -((weekday(day) - weekStart + 7) % 7));
