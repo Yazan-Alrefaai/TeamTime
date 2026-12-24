@@ -650,7 +650,8 @@ describe('days off', () => {
     await tt.open({ state, tab: 'daysOff' });
     await add('2026-11-29', '2026-11-30');
     await tt.noDialog();
-    await tt.click('details summary');
+    // Saving one that is already over opens the list by itself.
+    await tt.until(() => document.querySelector('details').open);
     const rows = await tt.run(() => [...document.querySelectorAll('details .off')].map((el) => el.innerText.replace(/\s+/g, ' ').trim()));
     assert.equal(rows.length, 3, rows.join(' | '));
     assert.match(rows[0], /^Family trip November 29 – 30/);
@@ -658,6 +659,71 @@ describe('days off', () => {
     assert.match(rows[2], /^Old trip November 3 – 5/);
     assert.equal(await tt.text('details h4'), '2025');
     assert.match(await tt.text('.allowance'), /3 taken/);
+  });
+
+  const shows = (selector) => tt.run((where) => Boolean(document.querySelector(where)?.checkVisibility()), selector);
+
+  for (const [where, size, phone] of [['a laptop', [1280, 585], false], ['a phone', [360, 740, 2], true]]) test(`a day off that is already over is in sight once it is saved, on ${where}`, async () => {
+    await tt.open({ state: person(), tab: 'daysOff', size, phone });
+    await add('2026-12-14', '2026-12-14');
+    await tt.noDialog();
+    const inSight = async () => tt.until((where) => {
+      const row = document.getElementById(where);
+      if (!row?.checkVisibility()) return false;
+      const { left, top, bottom, width } = row.getBoundingClientRect();
+      // Nothing is over it either, such as the message that it was saved.
+      const on = (y) => row.contains(document.elementFromPoint(left + width / 2, y));
+      return document.getElementById('toast').innerText !== '' && on(top + 2) && on(bottom - 2);
+    }, `off-${encodeURIComponent(`own:${(await tt.saved()).daysOff.at(-1).id}`)}`);
+    await inSight();
+    assert.ok(await tt.has('.off[data-new]'), 'the new row stands out');
+
+    // The same with the Enter key, which draws the page while the dialog is still open.
+    await tt.click('#earlier-summary');
+    await tt.until(() => !document.getElementById('earlier').open);
+    await tt.run(() => { scrollTo(0, 0); });
+    await tt.click('#add-off');
+    await tt.fill('#off-from', '2026-12-15');
+    await tt.run(() => { document.querySelector('dialog form').requestSubmit(); });
+    await tt.noDialog();
+    await inSight();
+    assert.equal(await tt.run(() => document.querySelectorAll('#earlier .off').length), 2);
+  });
+
+  test('the earlier days off stay open until you close them', async () => {
+    const trip = { id: 'trip', name: 'Trip', kind: 'vacation', from: '2026-12-14', to: '2026-12-14', yearly: false };
+    await tt.open({ state: person({ daysOff: [trip] }), tab: 'daysOff' });
+    assert.equal(await shows('#earlier .off'), false);
+    await tt.click('#earlier-summary');
+    await tt.run(() => { document.getElementById('earlier-summary').focus(); });
+    await tt.pass(1);
+    assert.equal(await shows('#earlier .off'), true);
+    assert.equal(await tt.run(() => document.activeElement.id), 'earlier-summary');
+    await add('2026-12-21', '2026-12-21');
+    await tt.noDialog();
+    await tt.until(() => document.querySelectorAll('.off').length === 4);
+    assert.equal(await shows('#earlier .off'), true);
+
+    await tt.click('#earlier-summary');
+    await tt.pass(1);
+    assert.equal(await shows('#earlier .off'), false);
+  });
+
+  test('every day off you added is on the page, however far away, under its year', async () => {
+    const off = (id, from, to = from) => ({ id, name: id, kind: 'vacation', from, to, yearly: false });
+    await tt.open({ state: person({ daysOff: [off('Hajj', '2028-06-01', '2028-06-05'), off('Next winter', '2027-12-20', '2027-12-24'), off('Long ago', '2023-05-02')] }), tab: 'daysOff' });
+    const list = () => tt.run(() => [...document.querySelectorAll('.view h3, .view h4, .view summary, .off-name b')].map((el) => el.textContent));
+    assert.deepEqual(await list(), ['Coming up', 'Christmas', '2027', 'New Year’s Day', 'Next winter', '2028', 'Hajj', 'Earlier', '2023', 'Long ago']);
+
+    // One with a wrong year can be seen, and removed.
+    await add('2062-12-21', '2062-12-22');
+    await tt.noDialog();
+    await tt.until(() => document.querySelectorAll('.off').length === 6);
+    assert.deepEqual((await list()).slice(6, 9), ['Hajj', '2062', 'Family trip']);
+    await tt.click('.off[data-new]');
+    await tt.click('dialog .btn-danger-quiet');
+    await tt.noDialog();
+    assert.equal((await tt.saved()).daysOff.length, 3);
   });
 
   test('the last day follows the first day until you choose one', async () => {
@@ -706,6 +772,105 @@ describe('days off', () => {
     await tt.submit();
     assert.deepEqual(await problems(), ['The last day must be on or after the first day.']);
     assert.equal((await tt.saved()).daysOff.length, 1);
+  });
+
+  const sides = () => tt.run(() => Object.fromEntries([...document.querySelectorAll('.off')].map((el) => [el.querySelector('.off-name b').textContent, el.querySelector('.off-side').innerText])));
+
+  test('a holiday you work through says so and can be put back, and isn’t in the month’s list', async () => {
+    const state = person({ changes: { 'christmas@2026': { from: '2026-12-22', to: '2026-12-22' } }, marks: { '2026-12-22': 'work' } });
+    await tt.open({ state, tab: 'month' });
+    assert.equal(await tt.has('.legend'), false);
+    await tt.toTab('daysOff');
+    assert.equal((await sides()).Christmas, 'You work through it');
+    await tt.click(`[id="back-${encodeURIComponent('christmas@2026')}"]`);
+    await tt.until(() => document.querySelector('.off-side').innerText === '8h off');
+    const saved = await tt.saved();
+    assert.deepEqual([saved.marks, saved.changes], [{}, state.changes]);
+  });
+
+  test('a skipped holiday can be put back once it is past, and its day keeps the holiday’s name', async () => {
+    const state = person({ changes: { 'christmas@2026': null } });
+    await tt.open({ state, day: '2026-12-28', tab: 'daysOff' });
+    await tt.click('#earlier-summary');
+    assert.match(await tt.text('#earlier .off-removed'), /^Christmas Friday, December 25 Not taken in 2026/);
+    await tt.click(`[id="back-${encodeURIComponent('christmas@2026')}"]`);
+    await tt.until(() => !document.querySelector('.off-removed'));
+    assert.deepEqual((await tt.saved()).changes, {});
+
+    await tt.open({ state, day: '2026-12-28', tab: 'month' });
+    await tt.click('[id="cell-2026-12-25"]');
+    assert.equal(await tt.run(() => document.getElementById('day-kind-holiday').closest('label').innerText.trim()), 'Christmas');
+    await tt.click('#day-kind-holiday');
+    await tt.submit();
+    await tt.noDialog();
+    await tt.shows('.legend', /^Christmas December 25$/);
+    assert.deepEqual((await tt.saved()).marks, { '2026-12-25': 'holiday' });
+    await tt.toTab('daysOff');
+    assert.equal(await tt.has('.off-removed'), false, 'it is taken after all');
+  });
+
+  test('skipping next year’s holiday names the year', async () => {
+    await tt.open({ state: person(), tab: 'daysOff' });
+    await tt.click(`[id="off-${encodeURIComponent('new-year@2027')}"]`);
+    assert.equal(await tt.text('dialog .btn-danger-quiet'), 'Don’t take it in 2027');
+    await tt.click('dialog .btn-danger-quiet');
+    await tt.noDialog();
+    await tt.shows('.off-removed', /Not taken in 2027/);
+    assert.match(await tt.text('#toast'), /^Not taken in 2027: New Year’s Day\./);
+
+    // Moved into December it is still next year's.
+    await tt.open({ state: person({ changes: { 'new-year@2027': { from: '2026-12-31', to: '2026-12-31' } } }), tab: 'daysOff' });
+    await tt.click(`[id="off-${encodeURIComponent('new-year@2027')}"]`);
+    assert.equal(await tt.text('dialog .btn-danger-quiet'), 'Don’t take it in 2027');
+  });
+
+  test('a day is listed once when it was marked as something else than its holiday', async () => {
+    await tt.open({ state: person({ marks: { '2026-12-25': 'vacation' } }), tab: 'month' });
+    assert.equal(await tt.text('.legend'), 'Vacation December 25');
+    await tt.toTab('daysOff');
+    assert.deepEqual(Object.keys(await sides()), ['Vacation', 'New Year’s Day']);
+  });
+
+  test('your own days off stay in the list when another day off or work takes their place', async () => {
+    const off = (id, day) => ({ id, name: id, kind: 'vacation', from: day, to: day, yearly: false });
+    await tt.open({ state: person({ daysOff: [off('Rest', '2026-12-25'), off('Meeting', '2026-12-21')], marks: { '2026-12-21': 'work' } }), tab: 'daysOff' });
+    const shown = await sides();
+    assert.equal(shown.Rest, 'Falls on a day off');
+    assert.equal(shown.Meeting, 'You work through it');
+    await tt.click('[id="off-own%3AMeeting"]');
+    await tt.until(() => document.querySelector('dialog[open] .btn-danger-quiet'));
+  });
+
+  test('the hours of a holiday inside a vacation are only counted once', async () => {
+    const trip = { id: 'trip', name: 'Trip', kind: 'vacation', from: '2026-12-20', to: '2026-12-24', yearly: false };
+    await tt.open({ state: person({ daysOff: [trip], changes: { 'christmas@2026': { from: '2026-12-22', to: '2026-12-22' } } }), tab: 'daysOff' });
+    assert.deepEqual(await sides(), { Trip: '32h off', Christmas: '8h off', 'New Year’s Day': 'Falls on a day off' });
+  });
+
+  test('vacation booked for next year is counted in next year’s own days', async () => {
+    const spring = { id: 'spring', name: 'Spring', kind: 'vacation', from: '2027-04-18', to: '2027-04-21', yearly: false };
+    await tt.open({ state: person(), tab: 'daysOff' });
+    assert.ok(await tt.has('#vacation-2026'));
+    assert.equal(await tt.has('#vacation-2027'), false);
+    await tt.open({ state: person({ daysOff: [spring] }), tab: 'daysOff' });
+    assert.match(await tt.text('#vacation-2026'), /in 2026 10 of 10 days 0 taken, 0 coming up/);
+    assert.match(await tt.text('#vacation-2027'), /in 2027 6 of 10 days 0 taken, 4 coming up/);
+  });
+
+  test('around New Year the page says what becomes of the vacation days that are left', async () => {
+    const trip = { id: 'trip', name: 'Trip', kind: 'vacation', from: '2026-12-28', to: '2026-12-30', yearly: false };
+    const state = person({ daysOff: [trip] });
+    const card = async (day, who = state) => {
+      await tt.open({ state: who, day, tab: 'daysOff' });
+      return tt.text(`#vacation-${day.slice(0, 4)}`);
+    };
+    assert.match(await card('2026-12-31'), /7 of 10 days 3 taken, 0 coming up The days left aren’t added to 2027, which starts again with 10 days\.$/);
+    assert.match(await card('2027-01-01'), /in 2027 10 of 10 days 0 taken, 0 coming up 2026: 3 of 10 days taken$/);
+    assert.match(await card('2027-03-01'), /0 coming up$/);
+    assert.match(await card('2027-09-30'), /0 coming up$/);
+    // Nothing to say about a year before the person had TeamTime, nor about days that are all used.
+    assert.match(await card('2027-01-10', person({ startDate: '2027-01-05' })), /0 coming up$/);
+    assert.match(await card('2026-12-31', person({ daysOff: [trip], vacationDays: 3 })), /0 coming up$/);
   });
 
   test('a holiday can be moved for a year, skipped and put back', async () => {

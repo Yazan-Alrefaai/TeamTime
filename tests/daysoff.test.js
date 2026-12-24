@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { daysOffByDay, festivalDates, listDaysOff, nextFestival } from '../app/js/daysoff.js';
+import { appliedDaysOff, daysOffByDay, festivalDates, listDaysOff, nextFestival, ownOutside } from '../app/js/daysoff.js';
 import { newState } from '../app/js/store.js';
 import { readTeam } from '../app/js/team.js';
 
@@ -67,6 +67,44 @@ test('team holidays: one date, a range, and every year', () => {
     ['Summer closing', '2027-08-01', '2027-08-05'],
   ]);
   assert.equal(listDaysOff(stateWith(), team, '2029-01-01', '2029-12-31').length, 1);
+});
+
+test('a skipped holiday keeps its name on a day the person still marks as a holiday', () => {
+  const { team } = readTeam({ holidays: [{ name: 'Founding day', from: '2026-12-07' }] });
+  const state = stateWith({
+    festivals: { christmas: 1 },
+    changes: { 'christmas@2026': null, 'team:Founding day@2026-12-07': null },
+    marks: { '2026-12-25': 'holiday', '2026-12-07': 'holiday', '2026-12-08': 'holiday' },
+  });
+  const list = listDaysOff(state, team, '2026-12-01', '2026-12-31');
+  assert.deepEqual(list.map((d) => [d.key, d.festival, d.name]), [
+    ['mark:2026-12-07', undefined, 'Founding day'], ['mark:2026-12-08', undefined, undefined], ['mark:2026-12-25', 'christmas', undefined],
+  ]);
+  const asSick = { ...state, marks: { '2026-12-25': 'sick' } };
+  assert.equal(listDaysOff(asSick, team, '2026-12-01', '2026-12-31')[0].festival, undefined);
+});
+
+test('days off that apply: not one the person works through, and only one for each day', () => {
+  const base = { festivals: { christmas: 1, 'eid-al-fitr': 3 } };
+  const keys = (changes, from = '2026-12-01', to = '2026-12-31') => appliedDaysOff(stateWith({ ...base, ...changes }), TEAM, from, to).map((d) => d.key);
+  assert.deepEqual(keys({}), ['christmas@2026']);
+  assert.deepEqual(keys({ marks: { '2026-12-25': 'work' } }), []);
+  assert.deepEqual(keys({ marks: { '2026-12-25': 'vacation' } }), ['mark:2026-12-25']);
+  assert.deepEqual(keys({ marks: { '2027-03-10': 'work' } }, '2027-03-01', '2027-03-31'), ['eid-al-fitr@1448'], 'the other two days still apply');
+});
+
+test('own days off outside a period are found without going through all the years between', () => {
+  const off = (id, from, to, yearly = false) => ({ id, name: id, kind: 'vacation', from, to, yearly });
+  const state = stateWith({
+    festivals: { 'new-year': 1 },
+    daysOff: [
+      off('typo', '9062-06-01', '9062-06-02'), off('inside', '2026-06-01', '2026-06-02'), off('old', '2023-06-01', '2023-06-02'),
+      off('later yearly', '2029-06-01', '2029-06-01', true), off('old yearly', '2020-06-01', '2020-06-01', true), off('over the edge', '2027-12-30', '2028-01-02'),
+    ],
+    marks: { '2030-01-01': 'sick', '2030-01-02': 'work' },
+  });
+  assert.deepEqual(ownOutside(state, '2025-01-01', '2027-12-31').map((d) => d.key),
+    ['own:old', 'own:later yearly@2029', 'mark:2030-01-01', 'own:typo']);
 });
 
 test('own days off can repeat every year, from the first year on', () => {

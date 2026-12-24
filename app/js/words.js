@@ -71,6 +71,7 @@ export const dayOffName = (off) => (off.festival ? festivalName(off.festival) : 
 export function describeDay(d, today) {
   const day = fullDay(d.day);
   if (d.off && !d.worked) return t('dayOffLabel', { day, name: dayOffName(d.off) });
+  if (d.off) return t('dayOffWorked', { day, name: dayOffName(d.off), h: duration(d.worked) });
   if (d.target && d.day > today) return t('dayPlanned', { day, h: duration(d.target) });
   if (d.target) return t('dayWorked', { day, h: duration(d.worked), target: duration(d.target) });
   if (d.plan && !d.off && !d.worked) return t('dayBefore', { day });

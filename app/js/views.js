@@ -1,7 +1,7 @@
 // The four pages: week, month, days off and settings.
 
-import { addDays, dayOf, fullYear, isDay, makeDay, monthRange, weekRange, yearOf } from './dates.js';
-import { listDaysOff } from './daysoff.js';
+import { addDays, dayOf, eachDay, fullYear, isDay, makeDay, monthRange, weekRange, yearOf } from './dates.js';
+import { appliedDaysOff, listDaysOff, ownOutside } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import {
   averageDay, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, withFreeTime,
@@ -214,7 +214,7 @@ export function monthView(app) {
   const total = withFreeTime(sumUp(days, today), state.freeMinutes);
   const isOver = month.to < today;
   const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7));
-  const off = listDaysOff(state, team, month.from, month.to);
+  const off = appliedDaysOff(state, team, month.from, month.to);
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
@@ -252,32 +252,65 @@ export function monthView(app) {
 
 // Days off
 
+const isShared = (d) => d.source === 'festival' || d.source === 'team';
+
+/** Whether a row is the one the person just saved. */
+const isSaved = (app, d) => app.savedOff !== null && (d.id === app.savedOff || d.key === app.savedOff);
+
 function dayOffRow(app, d) {
   const id = encodeURIComponent(d.key);
-  const freed = daysIn({ ...app.state, startDate: d.from }, app.team, d.from, d.to, app.now)
-    .reduce((sum, day) => sum + day.saved, 0);
+  const { marks } = app.state;
+  // Another day off can have some of its days, and the person may work on others.
+  const own = daysIn({ ...app.state, startDate: d.from }, app.team, d.from, d.to, app.now).filter((day) => day.off?.key === d.key);
+  const freed = own.reduce((sum, day) => sum + day.saved, 0);
+  const worked = own.length ? [] : eachDay(d.from, d.to).filter((day) => marks[day] === 'work');
   const dates = d.from === d.to ? fullDay(d.from) : dateRange(d.from, d.to, yearOf(d.from));
   const inside = [
     h('span', { class: `sign sign-${d.kind}` }, icon(d.kind)),
     h('span', { class: 'off-name' }, h('b', {}, dayOffName(d)), h('span', {}, dates, d.source === 'team' && `, ${t('fromTeam')}`)),
   ];
   if (d.removed) {
-    return h('li', { class: 'off off-removed' }, inside, h('span', { class: 'off-side' }, t('notTaken')), button(t('putBack'), () => app.changeHoliday(d, undefined), { id: `back-${id}` }));
+    return h('li', { class: 'off off-removed' }, inside, h('span', { class: 'off-side' }, t('notTaken', { year: d.year })), button(t('putBack'), () => app.changeHoliday(d, undefined), { id: `back-${id}` }));
   }
+  if (worked.length && isShared(d)) {
+    const takeIt = () => app.change(t('offBack', { name: dayOffName(d) }), (s) => { for (const day of worked) delete s.marks[day]; });
+    return h('li', { class: 'off off-removed' }, inside, h('span', { class: 'off-side' }, t('workedThrough')), button(t('putBack'), takeIt, { id: `back-${id}` }));
+  }
+  const nothing = t(worked.length ? 'workedThrough' : 'notWorkday');
   return h('li', {}, h(
     'button',
-    { type: 'button', class: 'off', id: `off-${id}`, onclick: () => (d.source === 'mark' ? app.openDay(d.from) : app.openDayOff(d)) },
+    { type: 'button', class: 'off', id: `off-${id}`, 'data-new': isSaved(app, d), onclick: () => (d.source === 'mark' ? app.openDay(d.from) : app.openDayOff(d)) },
     inside,
-    h('span', { class: 'off-side' }, freed > 0 ? t('hoursOff', { h: duration(freed) }) : t('notWorkday')),
+    h('span', { class: 'off-side' }, freed > 0 ? t('hoursOff', { h: duration(freed) }) : nothing),
     icon('next', 'row-more'),
   ));
 }
 
 const dayOffList = (app, list) => h('ul', { class: 'offs' }, list.map((d) => dayOffRow(app, d)));
 
-/** The year's vacation days, one block each: still free, coming up, and taken. */
-function vacationCard(state, team, today) {
+/** Days off with a heading for each year but this one. What began in an earlier year and isn't over is with this year's. */
+function dayOffYears(app, list, thisYear) {
+  const today = dayOf(app.now);
+  const yearIn = (d) => (d.to >= today ? Math.max(thisYear, yearOf(d.from)) : yearOf(d.from));
+  return [...new Set(list.map(yearIn))].map((year) => [
+    year !== thisYear && h('h4', {}, String(year)),
+    dayOffList(app, list.filter((d) => yearIn(d) === year)),
+  ]);
+}
+
+/** What becomes of the vacation days that are left, while a year is ending. Early in the next one, how many were taken. */
+function yearsTurn(state, team, today, left) {
   const year = yearOf(today);
+  const month = Number(today.slice(5, 7));
+  const days = countDays(state.vacationDays);
+  if (month >= 10 && left > 0) return t('vacationEnds', { year: year + 1, days });
+  if (month > 2) return null;
+  const taken = vacationDaysUsed(state, team, year - 1);
+  return (taken > 0 || yearOf(state.startDate) < year) && t('vacationLast', { year: year - 1, taken, days });
+}
+
+/** A year's vacation days, one block each: still free, coming up, and taken. */
+function vacationCard(state, team, today, year) {
   const used = vacationDaysUsed(state, team, year);
   const taken = vacationDaysUsed(state, team, year, today);
   const left = state.vacationDays - used;
@@ -285,10 +318,11 @@ function vacationCard(state, team, today) {
     if (i < left) return 'left';
     return i < state.vacationDays - taken ? 'booked' : 'taken';
   };
-  return h('div', { class: 'allowance' }, stat(t('vacationYear', { year }), String(Math.max(0, left)), {
+  const turn = year === yearOf(today) && yearsTurn(state, team, today, left);
+  return h('div', { class: 'allowance', id: `vacation-${year}` }, stat(t('vacationYear', { year }), String(Math.max(0, left)), {
     of: countDays(state.vacationDays),
     bar: h('span', { class: 'allowance-days', 'data-many': state.vacationDays > 30, 'aria-hidden': 'true' }, Array.from({ length: state.vacationDays }, (_, i) => h('span', { 'data-day': kindOf(i) }))),
-    note: [t('vacationSplit', { taken, booked: used - taken }), left < 0 && h('b', {}, ` ${t('vacationOver', { days: countDays(-left) })}`)],
+    note: [t('vacationSplit', { taken, booked: used - taken }), left < 0 && h('b', {}, ` ${t('vacationOver', { days: countDays(-left) })}`), turn && h('span', { class: 'allowance-turn' }, turn)],
   }));
 }
 
@@ -296,35 +330,44 @@ export function daysOffView(app) {
   const { state, team, now } = app;
   const today = dayOf(now);
   const thisYear = yearOf(today);
-  const own = (d) => d.source === 'own' || d.source === 'mark';
-  const all = listDaysOff(state, team, makeDay(thisYear - 1, 1, 1), addDays(today, 365), { withRemoved: true });
+  // Marked day by day as something else, or as a holiday after skipping it, so those days have rows of their own.
+  const replaced = (d) => isShared(d) && eachDay(d.from, d.to).every((day) => {
+    const mark = state.marks[day] ?? 'work';
+    return d.removed ? mark === 'holiday' : mark !== 'work';
+  });
+  const [first, last] = [makeDay(thisYear - 1, 1, 1), addDays(today, 365)];
+  const outside = ownOutside(state, first, last);
+  const all = [
+    ...outside.filter((d) => d.to < first),
+    ...listDaysOff(state, team, first, last, { withRemoved: true }).filter((d) => !replaced(d)),
+    ...outside.filter((d) => d.from > last),
+  ];
   const coming = all.filter((d) => d.to >= today);
   // Vacation days count from January 1, so the person's own days off from before the start date are listed too. The
   // office's holidays from before it weren't theirs. Newest first, the way a history reads.
-  const earlier = all.filter((d) => d.to < today && !d.removed && (own(d) || d.to >= state.startDate)).reverse();
-  const later = coming.filter((d) => yearOf(d.from) > thisYear);
-  const soon = coming.filter((d) => yearOf(d.from) <= thisYear);
-  const recent = earlier.filter((d) => yearOf(d.from) >= thisYear);
-  const lastYear = earlier.filter((d) => yearOf(d.from) < thisYear);
+  const earlier = all.filter((d) => d.to < today && (!isShared(d) || d.to >= state.startDate)).reverse();
+  // One that was just saved and is already over goes under Earlier, so that opens to show it.
+  if (earlier.some((d) => isSaved(app, d)) && !coming.some((d) => isSaved(app, d))) app.showEarlier = true;
   // Someone who started counting this year may have taken days off before that, and not know they can be added.
-  const askEarlier = state.startDate > makeDay(thisYear, 1, 1) && !earlier.some((d) => own(d) && d.to < state.startDate);
+  const askEarlier = state.startDate > makeDay(thisYear, 1, 1) && !earlier.some((d) => !isShared(d) && d.to < state.startDate);
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
     pageHead(t('daysOff'), {}, button(t('addDaysOff'), () => app.openDayOff(null), { cls: 'btn-main', iconName: 'plus', id: 'add-off' })),
-    state.vacationDays > 0 && vacationCard(state, team, today),
+    // Next year's days too, once some of them are booked.
+    state.vacationDays > 0 && h('div', { class: 'stats' }, [thisYear, thisYear + 1]
+      .filter((year) => year === thisYear || vacationDaysUsed(state, team, year) > 0)
+      .map((year) => vacationCard(state, team, today, year))),
     askEarlier && h('p', { class: 'note', id: 'earlier-note' }, t('earlierNote', { year: thisYear })),
     h('h3', {}, t('comingUp')),
-    !coming.length && h('p', { class: 'note' }, t('nothingComing')),
-    soon.length > 0 && dayOffList(app, soon),
-    later.length > 0 && [h('h4', {}, String(thisYear + 1)), dayOffList(app, later)],
+    !coming.some((d) => d.from <= last) && h('p', { class: 'note' }, t('nothingComing')),
+    dayOffYears(app, coming, thisYear),
     h('p', { class: 'note' }, t('holidaysFilled'), ' ', h('a', { href: '#settings', id: 'to-holidays', onclick: () => app.showNext('office-holidays') }, t('holidaysChoose'))),
     earlier.length > 0 && h(
       'details',
-      {},
-      h('summary', {}, icon('next'), t('earlier')),
-      recent.length > 0 && dayOffList(app, recent),
-      lastYear.length > 0 && [h('h4', {}, String(thisYear - 1)), dayOffList(app, lastYear)],
+      { id: 'earlier', open: app.showEarlier, ontoggle: (e) => { app.showEarlier = e.target.open; } },
+      h('summary', { id: 'earlier-summary' }, icon('next'), t('earlier')),
+      dayOffYears(app, earlier, thisYear),
     ),
   );
 }

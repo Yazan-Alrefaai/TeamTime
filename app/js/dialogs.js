@@ -1,7 +1,7 @@
 // Dialogs for correcting a day, adding days off and closing a forgotten clock.
 
 import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
-import { daysOffByDay } from './daysoff.js';
+import { daysOffByDay, listDaysOff } from './daysoff.js';
 import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
@@ -28,7 +28,12 @@ export function openDay(app, day) {
   const usual = daysOffByDay({ ...state, marks: {} }, team, day, day).get(day);
   const usualKind = usual?.kind ?? 'work';
   let kind = state.marks[day] ?? usualKind;
-  const kindLabel = (k) => (usual && usual.kind === k ? dayOffName(usual) : t(k));
+  // A holiday the person skipped still has its name here, so it can be chosen again.
+  const skipped = listDaysOff(state, team, day, day, { withRemoved: true }).find((d) => d.removed);
+  const kindLabel = (k) => {
+    const named = [usual, skipped].find((d) => d?.kind === k);
+    return named ? dayOffName(named) : t(k);
+  };
 
   const list = h('div', { class: 'entries' });
   const sum = h('p', { class: 'entries-sum', 'aria-live': 'polite' });
@@ -195,15 +200,16 @@ export function openDayOff(app, entry) {
       last.focus();
       return false;
     }
+    app.savedOff = shared ? entry.key : saved?.id ?? Math.random().toString(36).slice(2);
     if (shared) return app.changeHoliday(entry, dates);
-    const next = { id: saved?.id ?? Math.random().toString(36).slice(2), name: name.value.trim(), kind, ...dates, yearly: yearly.checked };
+    const next = { id: app.savedOff, name: name.value.trim(), kind, ...dates, yearly: yearly.checked };
     return app.change(t('offSaved', { name: dayOffName(next) }), (s) => {
       s.daysOff = saved ? s.daysOff.map((d) => (d.id === saved.id ? next : d)) : [...s.daysOff, next];
     });
   }
 
   const remove = {
-    label: t(shared ? 'notThisYear' : 'remove'),
+    label: shared ? t('notThisYear', { year: entry.year }) : t('remove'),
     cls: 'btn-danger-quiet',
     run: () => (shared
       ? app.changeHoliday(entry, null)

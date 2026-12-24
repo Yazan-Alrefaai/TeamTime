@@ -81,8 +81,10 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   const add = (entry) => {
     if (entry.from <= to && entry.to >= from) list.push(entry);
   };
+  const skipped = [];
   const addShared = (key, start, length, rest) => {
     const change = state.changes[key];
+    if (change === null) skipped.push({ from: start, to: addDays(start, length - 1), festival: rest.festival, name: rest.name });
     if (change === null && !withRemoved) return;
     add({
       key,
@@ -90,6 +92,7 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
       ...rest,
       from: change?.from ?? start,
       to: change?.to ?? addDays(start, length - 1),
+      year: yearOf(start), // The one it belongs to, also when it was moved over New Year.
       changed: Boolean(change),
       removed: change === null,
     });
@@ -118,8 +121,26 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   }
   for (const d of state.daysOff) if (!d.yearly) add({ ...d, key: `own:${d.id}`, source: 'own' });
   for (const [day, kind] of Object.entries(state.marks)) {
-    if (kind !== 'work') add({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day });
+    if (kind === 'work') continue;
+    // A holiday the person skipped, and then took on this day after all, keeps its name.
+    const { festival, name } = (kind === 'holiday' && skipped.find((s) => s.from <= day && s.to >= day)) || {};
+    add({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day, ...(festival && { festival }), ...(name && { name }) });
   }
+  return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+}
+
+/**
+ * The person's own days off that lie wholly before or after a period, in date order, so none of them is out of reach.
+ * Apart from listDaysOff, because a mistyped year would have that work out every festival up to then.
+ */
+export function ownOutside(state, from, to) {
+  const list = [
+    // One that repeats every year is in the period too, unless it starts later.
+    ...state.daysOff.filter((d) => d.from > to || (d.to < from && !d.yearly))
+      .map((d) => ({ ...d, key: d.yearly ? `own:${d.id}@${yearOf(d.from)}` : `own:${d.id}`, source: 'own' })),
+    ...Object.entries(state.marks).filter(([day, kind]) => kind !== 'work' && (day < from || day > to))
+      .map(([day, kind]) => ({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day })),
+  ];
   return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }
 
@@ -133,4 +154,10 @@ export function daysOffByDay(state, team, from, to) {
     }
   }
   return byDay;
+}
+
+/** The days off of a period that count on at least one of its days: not one worked through or replaced by another. */
+export function appliedDaysOff(state, team, from, to) {
+  const applied = new Set([...daysOffByDay(state, team, from, to).values()].map((d) => d.key));
+  return listDaysOff(state, team, from, to).filter((d) => applied.has(d.key));
 }

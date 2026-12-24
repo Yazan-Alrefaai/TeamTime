@@ -83,6 +83,8 @@ function run(storage) {
     tab: 'week',
     weekDay: null, // null follows today
     monthDay: null,
+    showEarlier: false, // The earlier days off, open or closed.
+    savedOff: null, // The id or key of the days off just saved, until the page has shown them.
     installPrompt: null,
     showInstallOffer() {}, // Set by a page that has a place for it.
 
@@ -139,7 +141,7 @@ function run(storage) {
     /** Change a festival or team holiday for one year: dates, null for not taken, undefined for as calculated. */
     changeHoliday(holiday, change) {
       const said = change === null ? 'offSkipped' : 'offSaved';
-      return app.change(t(holiday.removed ? 'offBack' : said, { name: dayOffName(holiday) }), (s) => {
+      return app.change(t(holiday.removed ? 'offBack' : said, { name: dayOffName(holiday), year: holiday.year }), (s) => {
         if (change === undefined) delete s.changes[holiday.key];
         else s.changes[holiday.key] = change;
       });
@@ -409,6 +411,8 @@ function run(storage) {
       }
       clock.refresh();
       view.replaceChildren(VIEWS[app.tab](app));
+      view.querySelector('[data-new]')?.scrollIntoView({ block: 'nearest' });
+      app.savedOff = null;
     });
     if (store.state.active) navigator.setAppBadge?.().catch(() => {});
     else navigator.clearAppBadge?.().catch(() => {});
