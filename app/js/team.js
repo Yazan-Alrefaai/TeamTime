@@ -4,7 +4,8 @@ import { daysBetween, isDay, makeDay } from './dates.js';
 import { FESTIVALS } from './daysoff.js';
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const MAX_DAYS = 30;
+/** The longest festival or holiday, in days. */
+export const MAX_DAYS = 30;
 
 /** Used only if team.json can't be read. */
 export const DEFAULT_TEAM = {

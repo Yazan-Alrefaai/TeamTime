@@ -6,7 +6,7 @@ import { openDay, openDayOff, openForgotten, openRules } from './dialogs.js';
 import { finish, looksForgotten, planOn } from './hours.js';
 import { setupScreen } from './setup.js';
 import { dueReminder } from './reminders.js';
-import { holidayEntries, readRules, rulesInLink } from './rules.js';
+import { holidayEntries, holidayNames, readRules, rulesInLink } from './rules.js';
 import { createStore, fillNewRules, fromBackup, newState, toBackup } from './store.js';
 import { DEFAULT_TEAM, readTeam } from './team.js';
 import { guardDoubleClicks, h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
@@ -85,6 +85,7 @@ function run(storage) {
     monthDay: null,
     installPrompt: null,
     showInstallOffer() {}, // Set by a page that has a place for it.
+    showShareLink() {}, // Set by Settings.
 
     update: (change) => saving(() => store.update(change)),
     /** Save a change, say so, and offer to undo it. */
@@ -365,7 +366,7 @@ function run(storage) {
       navigator.clearAppBadge?.().catch(() => {});
       root.replaceChildren(...setupScreen(draft, {
         damaged: store.damaged,
-        fromLink: rules && { holidays: draft.daysOff.map((d) => d.name) },
+        fromLink: rules && { holidays: holidayNames(draft.daysOff) },
         installSteps: app.canInstall() && !app.installPrompt ? app.installSteps() : null,
         begin: (state) => {
           if (!saving(() => store.replace(state))) return;
@@ -433,6 +434,7 @@ function run(storage) {
     else if (clock) {
       app.now = Date.now();
       clock.refresh();
+      app.showShareLink();
     }
   }
 

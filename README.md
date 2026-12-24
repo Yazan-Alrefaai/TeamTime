@@ -112,7 +112,7 @@ Add your country's or company's own holidays, such as a national day, in **Days 
 
 One person sets up TeamTime with the company's rules, opens **Settings > Share your rules** and clicks **Copy link**. Then they send the link to the others, by email or in a chat.
 
-- **Someone new** who opens the link starts setup with the rules filled in: planned hours, the day the week starts, vacation days, free hours, festivals, and the holidays added in **Days off**. They can still change anything.
+- **Someone new** who opens the link starts setup with the rules filled in: planned hours, the day the week starts, vacation days, free hours, festivals, and the holidays added in **Days off**, which Settings lists under the link. They can still change anything.
 - **Someone who already uses TeamTime** sees the rules first and chooses **Use these rules**. Their hours, vacations and sick days stay as they are, and the new planned hours start this week.
 - The link has no names, hours, vacations or sick days in it. The rules are in the part after `#`, which browsers never send to a server.
 - Open the link in the browser where you use TeamTime. Links from email and chats open in your default browser, so if TeamTime is in another one, copy the link there. With Safari on a Mac, links open in Safari rather than in the Dock app, so enter the rules by hand there.
@@ -233,6 +233,6 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **لأي شركة:** يضبط كل شخص ساعاته وإجازاته والعطل التي يأخذها مكتبه من «الإعدادات». وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام».
 
-**شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
+**شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. وتظهر تحت الرابط العطل التي سترسلها معه. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
 
 **بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة».

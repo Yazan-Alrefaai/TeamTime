@@ -6,10 +6,10 @@ import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartFiel
 import {
   averageDay, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, withFreeTime,
 } from './hours.js';
-import { rulesLink, rulesOf } from './rules.js';
+import { holidayNames, rulesLink, rulesOf } from './rules.js';
 import { button, choice, field, h, icon, meter, toast } from './ui.js';
 import {
-  countDays, countWorkdays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages,
+  countDays, countWorkdays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages, listOf,
   monthName, standing, t, timeOfDay, weekdayName, weekdayShort,
 } from './words.js';
 
@@ -403,7 +403,7 @@ export function settingsView(app) {
       ),
     ),
     app.canRemind && remindersGroup(app),
-    shareGroup(state, today),
+    shareGroup(app),
     backupGroup(app, today),
     installPlace(app, () => installOffer(app)),
     h('p', { class: 'note version' }, t('version', { v: app.version })),
@@ -428,14 +428,17 @@ function remindersGroup(app) {
 }
 
 /** A link with the person's rules, to send to the people they work with. */
-function shareGroup(state, today) {
-  const link = rulesLink(rulesOf(state, today), `${location.origin}${location.pathname}`);
+function shareGroup(app) {
+  const rules = () => rulesOf(app.state, dayOf(Date.now()));
+  const link = () => rulesLink(rules(), `${location.origin}${location.pathname}`);
+  const holidays = holidayNames(rules().holidays);
   const input = h('input', {
-    type: 'text', id: 'share-link', value: link, readonly: true, dir: 'ltr', 'aria-label': t('shareLabel'), onfocus: (e) => e.target.select(),
+    type: 'text', id: 'share-link', value: link(), readonly: true, dir: 'ltr', 'aria-label': t('shareLabel'), onfocus: (e) => e.target.select(),
   });
+  app.showShareLink = () => { input.value = link(); };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(link());
       toast(t('linkCopied'));
     } catch {
       input.focus();
@@ -448,6 +451,7 @@ function shareGroup(state, today) {
     h('h3', {}, t('shareTitle')),
     h('p', {}, t('shareNote')),
     h('div', { class: 'share' }, input, button(t('copyLink'), copy, { cls: 'btn-main', id: 'copy-link', iconName: 'link' })),
+    holidays.length > 0 && h('p', { class: 'note', id: 'share-holidays' }, t('shareHolidays', { names: listOf(holidays) })),
     h('p', { class: 'note' }, t('shareSafe')),
   );
 }

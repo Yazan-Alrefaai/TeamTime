@@ -3,7 +3,7 @@
 import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
 import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
-import { applyRules, holidayEntries, usesRules } from './rules.js';
+import { applyRules, holidayEntries, holidayNames, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
 import { button, choice, field, h, icon, openDialog, toast } from './ui.js';
 import {
@@ -317,7 +317,7 @@ export function openRules(app, team) {
         row(t('vacationPerYear'), team.vacationDays ? countDays(team.vacationDays) : t('notCounted')),
         row(t('freePerMonth'), team.freeMinutes ? duration(team.freeMinutes) : t('noFreeHours')),
         row(t('officeHolidays'), festivals.length ? listOf(festivals) : t('none')),
-        added.length > 0 && row(t('rulesHolidays'), listOf(added.map((d) => d.name))),
+        added.length > 0 && row(t('rulesHolidays'), listOf(holidayNames(added))),
       ),
       h('p', { class: 'note' }, t('rulesNote')),
     ],

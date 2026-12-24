@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { addDays } from '../app/js/dates.js';
 import { planOn } from '../app/js/hours.js';
 import { applyRules, holidayEntries, readRules, rulesInLink, rulesLink, rulesOf, usesRules } from '../app/js/rules.js';
 import { cleanState, newState } from '../app/js/store.js';
@@ -51,6 +52,28 @@ test('a link carries the rules and nothing personal', () => {
 test('a holiday without a name gets one, so the link can still be read', () => {
   const state = { ...newState(TEAM, TODAY), daysOff: [off('2027-02-01', '2027-02-01', 'holiday', { name: '' })] };
   assert.equal(rulesInLink(hashOf(state)).team.holidays[0].name, 'Holiday');
+});
+
+test('a link the app makes can always be read, whatever holidays are in it', () => {
+  const daysOff = [
+    off('2027-07-01', '2027-08-04', 'holiday', { name: 'Summer closing' }),
+    off('2026-01-10', '2026-02-13', 'holiday', { name: 'Winter closing', yearly: true }),
+  ];
+  const state = { ...newState(TEAM, TODAY), daysOff };
+  const { team } = rulesInLink(hashOf(state));
+  // One holiday in a link is 30 days at most, so longer ones go in parts.
+  assert.deepEqual(team.holidays, [
+    { name: 'Summer closing', from: '2027-07-01', to: '2027-07-30' },
+    { name: 'Summer closing', from: '2027-07-31', to: '2027-08-04' },
+    { name: 'Winter closing', everyYear: '01-10', days: 30 },
+    { name: 'Winter closing', everyYear: '02-09', days: 5 },
+  ]);
+  assert.equal(usesRules(state, team, TODAY), true, 'the sender has all of it already');
+  const shorter = [off('2027-07-01', '2027-07-31', 'holiday')];
+  assert.deepEqual(holidayEntries(team, TODAY, shorter).map((d) => d.from), ['2027-07-31', '2027-01-10', '2027-02-09']);
+
+  const many = Array.from({ length: 101 }, (_, i) => off(addDays('2027-01-01', i), addDays('2027-01-01', i), 'holiday'));
+  assert.equal(rulesInLink(hashOf({ ...state, daysOff: many })).team.holidays.length, 100);
 });
 
 test('links without rules, and links whose rules can’t be read', () => {

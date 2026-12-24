@@ -814,6 +814,43 @@ describe('sharing rules', () => {
     assert.equal(saved.vacationDays, 15);
   });
 
+  test('the link has the rules as they are now, also after changing them on the same page', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.fill('#plan-0', 480);
+    await tt.fill('#vacation-days', 15);
+    await tt.fill('#free-hours', 0);
+    await tt.click('#festival-eid-al-fitr');
+    const read = (address) => JSON.parse(Buffer.from(address.split('#rules=')[1], 'base64url').toString());
+    const shown = read(await tt.run(() => document.getElementById('share-link').value));
+    await tt.click('#copy-link');
+    for (const rules of [shown, read(await tt.run(() => globalThis.test.copied))]) {
+      assert.deepEqual([rules.hoursPerDay.sunday, rules.vacationDaysPerYear, rules.freeHoursPerMonth, rules.festivals['eid-al-fitr']], [8, 15, 0, 3]);
+    }
+  });
+
+  test('the page says which holidays go along, and a very long one arrives whole', async () => {
+    const holiday = (id, name, from, to) => ({ id, name, kind: 'holiday', from, to, yearly: false });
+    const daysOff = [
+      holiday('a', 'Summer closing', '2027-07-01', '2027-08-04'),
+      holiday('b', 'Office move', '2027-02-01', '2027-02-01'),
+      { ...holiday('c', 'Private trip', '2027-03-01', '2027-03-02'), kind: 'vacation' },
+    ];
+    await tt.open({ state: person({ daysOff }), tab: 'settings' });
+    assert.match(await tt.text('#share-holidays'), /Summer closing and Office move\.$/);
+    await tt.click('#copy-link');
+    const copied = await tt.run(() => globalThis.test.copied);
+
+    await tt.open({ tab: copied.slice(copied.indexOf('#')) });
+    assert.match(await tt.text('#from-link'), /: Summer closing and Office move\.$/);
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    const summer = (await tt.saved()).daysOff.filter((d) => d.name === 'Summer closing').map((d) => [d.from, d.to]);
+    assert.deepEqual([summer[0][0], summer.at(-1)[1]], ['2027-07-01', '2027-08-04']);
+
+    await tt.open({ state: person(), tab: 'settings' });
+    assert.equal(await tt.has('#share-holidays'), false);
+  });
+
   test('a broken link says so and changes nothing', async () => {
     await tt.open({ state: person(), tab: '#rules=broken' });
     await tt.until(() => document.getElementById('toast').innerText !== '');
