@@ -294,6 +294,11 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 .choice input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choice span { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 38px; padding: 6px 14px; border-radius: var(--r-sm); color: var(--soft); font-size: 14px; font-weight: 600; text-align: center; transition: background-color var(--fast), color var(--fast), box-shadow var(--fast); }
 .choice .icon { inline-size: 16px; block-size: 16px; }
+/* On a phone, a longer word gets more of the row, so none of the three breaks into two lines. */
+@media (max-width: 459px) {
+  .choice[data-count="3"] .choice-options { grid-auto-columns: minmax(0, auto); }
+  .choice[data-count="3"] span { padding-inline: 8px; }
+}
 @media (max-width: 359px) { .choice[data-count="3"] span { flex-direction: column; gap: 2px; padding-inline: 4px; } }
 .choice label:hover span { color: var(--ink); }
 .choice input:checked + span { outline: 1px solid var(--edge); outline-offset: -1px; background: var(--segment); color: var(--ink); box-shadow: var(--shadow-card); }

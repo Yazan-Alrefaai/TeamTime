@@ -193,6 +193,21 @@ describe('the right things are in view', () => {
     assert.deepEqual(await shown(), [false, true]);
   });
 
+  test('the three types of days off are on one line each on a phone', async () => {
+    for (const lang of ['en', 'ar']) {
+      for (const size of PHONES) {
+        await tt.open({ state: usual(lang), tab: 'daysOff', size, phone: true, lessMotion: true });
+        await tt.click('#add-off');
+        const lines = await tt.run(() => [...document.querySelectorAll('dialog .choice[data-count="3"] span')].map((el) => {
+          const text = document.createRange();
+          text.selectNodeContents(el.lastChild);
+          return text.getClientRects().length;
+        }));
+        assert.deepEqual(lines, [1, 1, 1], `${lang}, ${sizeName(size)}`);
+      }
+    }
+  });
+
   test('changing the page moves neither the tabs nor the clock', async () => {
     for (const lang of ['en', 'ar']) {
       await tt.open({ state: usual(lang), size: [1440, 900] });
