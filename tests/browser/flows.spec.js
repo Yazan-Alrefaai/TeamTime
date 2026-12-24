@@ -728,6 +728,47 @@ describe('days off', () => {
   });
 });
 
+describe('in Arabic', () => {
+  const arabic = (changes) => person({ lang: 'ar', ...changes });
+
+  test('a finished month says how many days were worked, not how many workdays there were', async () => {
+    const days = { '2026-11-10': [{ in: 540, out: 990 }], '2026-11-11': [{ in: 540, out: 990 }] };
+    await tt.open({ state: arabic({ startDate: '2026-11-01', days }), tab: 'month' });
+    await tt.click('#step-back');
+    const average = await tt.text('.stat:nth-child(2)');
+    assert.match(average, /^المعدل اليومي/);
+    assert.match(average, /الأيام التي عملت فيها: 2$/);
+  });
+
+  test('planned hours come after the word for them, wherever they are shown', async () => {
+    const { '2026-12-16': none, ...days } = person().days;
+    await tt.open({ state: arabic({ days }), day: TUESDAY });
+    assert.equal(await tt.text('#day-2026-12-16 .row-hours'), 'المخطط 8 س');
+    // Pointing at the day's building says it too.
+    assert.match(await tt.run(() => document.querySelector('#lot-2026-12-16 .tip').textContent), /^المخطط 8\sس$/);
+    await tt.click('#day-2026-12-16');
+    assert.equal(await tt.text('dialog header p'), 'المخطط 8 س');
+    await tt.browser.press('Escape');
+    await tt.noDialog();
+    await tt.toTab('month');
+    assert.match(await tt.text('.calendar-row:nth-child(4) .week-sum'), /المخطط \d+:\d\d$/);
+  });
+
+  test('a link with rules asks whether to use them, and says when they are in use already', async () => {
+    const link = async (state) => {
+      await tt.open({ state, tab: 'settings' });
+      const address = await tt.run(() => document.getElementById('share-link').value);
+      return address.slice(address.indexOf('#'));
+    };
+    await tt.open({ state: arabic(), tab: await link(arabic({ vacationDays: 15 })) });
+    await tt.until(() => document.querySelector('dialog[open] .rules'));
+    assert.equal(await tt.text('dialog h2'), 'هل تريد استخدام قواعد فريقك؟');
+    await tt.open({ state: arabic(), tab: await link(arabic()) });
+    await tt.shows('#toast', /بالفعل/);
+    assert.equal(await tt.has('dialog'), false);
+  });
+});
+
 describe('settings', () => {
   test('a new plan starts this week, and earlier weeks keep theirs', async () => {
     const state = person({ plans: [{ from: '2026-11-29', minutes: [330, 510, 480, 480, 600, 0, 0] }] });

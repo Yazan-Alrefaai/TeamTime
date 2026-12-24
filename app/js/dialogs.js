@@ -152,7 +152,7 @@ export function openDay(app, day) {
 
   openDialog({
     title: fullDay(day),
-    subtitle: planned ? `${duration(planned)} ${t('planned')}` : t('noPlan'),
+    subtitle: planned ? t('planned', { h: duration(planned) }) : t('noPlan'),
     body: [
       isFuture
         ? h('p', { class: 'note' }, t('notYet'))

@@ -229,7 +229,7 @@ button.lot:hover > svg { filter: brightness(1.12); }
 .sum-value, .stat-value { container-type: inline-size; }
 .sum-value b { font-size: min(22px, 18cqi); }
 .sum-value span { font-size: 13px; white-space: nowrap; color: var(--moonlight); }
-.sum-standing { font-size: 13px; color: var(--moonlight); }
+.sum-standing { font-size: 13px; line-height: 1.3; color: var(--moonlight); }
 /* In a narrow panel the plan goes below the hours, in both totals, so their bars stay level. */
 @container (max-width: 427px) { .sum-value { flex-direction: column; } }
 @container (max-width: 485px) { [dir="rtl"] .sum-value { flex-direction: column; } }
@@ -638,7 +638,7 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
   .controls + .sums { margin-block-start: 10px; }
   .sums { padding-block: 10px; }
 }
-@media (min-width: 960px) and (max-height: 773px) {
+@media (min-width: 960px) and (max-height: 781px) {
   .timer { font-size: clamp(52px, 13cqi, 72px); }
   .brand { margin-block-end: 10px; }
   .state { margin-block-start: 8px; }
@@ -664,12 +664,15 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 /* A browser window on a 768px-high laptop, with toolbars and the taskbar. */
 @media (min-width: 960px) and (max-height: 707px) {
   .brand { display: none; }
+  /* Narrower buildings are lower too. That leaves room for the longest line under a total, which takes three rows. */
+  .lot > svg { max-inline-size: 46px; }
 }
 /* A Full HD laptop enlarged to 150%, the usual setting there. The skyline's floors get lower at the same height, in city.js. */
 @media (min-width: 960px) and (max-height: 649px) {
   .hello { display: none; }
   .state { margin-block-start: 6px; }
   .now { padding-block-end: 4px; }
+  .lot > svg { max-inline-size: 43px; }
   .lot-day { block-size: 32px; line-height: 32px; }
   .sky::after { block-size: 32px; }
   .far { inset-block-end: 32px; }

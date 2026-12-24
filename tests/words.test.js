@@ -55,6 +55,31 @@ test('Arabic texts use Latin digits and Levantine month names', () => {
   assert.equal(countDays(11), '11 يومًا');
 });
 
+test('how a total compares with the plan reads naturally in both languages', () => {
+  setLanguage('en', 'en-GB');
+  assert.equal(plain(standing({ balance: -3710, free: 240, freeUsed: 240 }, false)), '61h 50m behind plan, after 4h of free hours');
+  setLanguage('ar', 'en-GB');
+  assert.equal(plain(standing({ balance: 10 }, false)), 'متقدم على الخطة بمقدار 10 د');
+  assert.equal(plain(standing({ balance: -90 }, false)), 'متأخر عن الخطة بمقدار 1 س 30 د');
+  assert.equal(plain(standing({ balance: -90, free: 240, freeUsed: 240 }, false)), 'متأخر عن الخطة بمقدار 1 س 30 د، بعد ساعاتك الحرة (4 س)');
+});
+
+test('a list, a page and a kind of day off each have a name of their own', () => {
+  const { en, ar } = STRINGS;
+  // The page's texts call every day off عطلة, so the days an office is closed need another name.
+  assert.ok(!ar.addDaysOff.endsWith(ar.holiday), ar.holiday);
+  assert.ok(ar.kindNote.includes(`«${ar.holiday}»`));
+  assert.ok(en.kindNote.includes(en.holiday));
+  // The office's holidays are never called festivals, because no list has that name.
+  for (const key of ['shareNote', 'linkNote']) {
+    assert.match(en[key], /holidays your office takes/, key);
+    assert.doesNotMatch(en[key], /festival/i, key);
+    assert.ok(ar[key].includes(ar.officeHolidays), key);
+    assert.doesNotMatch(ar[key], /الأعياد/, key);
+  }
+  assert.match(en.usualDates, /worked.out/);
+});
+
 test('every kind of day is described in words, for people who can’t see its building or its bar', () => {
   setLanguage('en', 'en-GB');
   const today = '2026-12-17';

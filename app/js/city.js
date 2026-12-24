@@ -41,7 +41,7 @@ function tipOf(d, today) {
   if (d.off && !d.worked) return dayOffName(d.off);
   if (isWaiting(d)) return t('beforeStart');
   if (!d.target) return d.worked ? duration(d.worked) : t('noPlan');
-  return d.day > today ? `${duration(d.target)} ${t('planned')}` : `${duration(d.worked)} ${t('of', { h: duration(d.target) })}`;
+  return d.day > today ? t('planned', { h: duration(d.target) }) : `${duration(d.worked)} ${t('of', { h: duration(d.target) })}`;
 }
 
 /** The minutes a day's building has windows for: planned ones, and extra ones above the roof line. */

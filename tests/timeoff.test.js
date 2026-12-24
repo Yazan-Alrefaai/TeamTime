@@ -68,8 +68,8 @@ test('free hours cover a month’s shortfall up to their size', () => {
 test('free hours: how a month reads', () => {
   assert.equal(standing(withFreeTime(balance(-3 * H), 4 * H), false), 'On plan, 3h of 4h free hours used');
   assert.equal(standing(withFreeTime(balance(-3 * H), 4 * H), true), 'Plan met, 3h of 4h free hours used');
-  assert.equal(standing(withFreeTime(balance(-5 * H), 4 * H), false), '1h behind plan, after 4h free hours');
-  assert.equal(standing(withFreeTime(balance(-5 * H), 4 * H), true), '1h under plan, after 4h free hours');
+  assert.equal(standing(withFreeTime(balance(-5 * H), 4 * H), false), '1h behind plan, after 4h of free hours');
+  assert.equal(standing(withFreeTime(balance(-5 * H), 4 * H), true), '1h under plan, after 4h of free hours');
   assert.equal(standing(withFreeTime(balance(90), 4 * H), false), `${duration(90)} ahead of plan`);
   assert.equal(standing(withFreeTime(balance(0), 4 * H), false), 'On plan');
   assert.equal(standing(withFreeTime(balance(-H), 0), false), '1h behind plan');

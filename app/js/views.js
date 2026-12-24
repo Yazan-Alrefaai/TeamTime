@@ -66,7 +66,7 @@ function dayBar(d, longest) {
 /** What a day's hours are out of. Once they can't change by themselves any more, also how far over or under that is. */
 function dayPlan(d, today, started) {
   const plan = duration(d.target);
-  if (!started) return h('span', {}, `${plan} ${t('planned')}`);
+  if (!started) return h('span', {}, t('planned', { h: plan }));
   const balance = dayBalance(d, today);
   if (!balance || !d.worked) return h('span', {}, t('of', { h: plan }));
   return [
@@ -176,7 +176,7 @@ function monthWeek(app, week, today, month) {
       { class: 'week-sum' },
       (begun || target > 0) && h('span', { class: 'week-sum-label' }, t('week')),
       begun && h('b', {}, hoursMinutes(worked)),
-      begun ? h('span', {}, t('of', { h: hoursMinutes(target) })) : target > 0 && h('span', {}, `${hoursMinutes(target)} ${t('planned')}`),
+      begun ? h('span', {}, t('of', { h: hoursMinutes(target) })) : target > 0 && h('span', {}, t('planned', { h: hoursMinutes(target) })),
     ),
   );
 }
