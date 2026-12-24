@@ -160,7 +160,7 @@ Every change to the `main` branch is tested, then published the same way. Copies
 | Setting | What it does |
 |---|---|
 | `weekStartsOn` | The first day of the week: `"sunday"`, `"monday"`, and so on. |
-| `hoursPerDay` | The planned hours for each weekday, from 0 to 24, in steps of 0.25 (15 minutes). |
+| `hoursPerDay` | The planned hours for each weekday, from 0 to 24, in steps of 0.25 (15 minutes). List all seven: a day you leave out has no planned hours. |
 | `vacationDaysPerYear` | Vacation days each person gets a year, from 0 to 60. 0 means they aren't counted. |
 | `freeHoursPerMonth` | Hours each person can be short in a month and still be on plan, from 0 to 40, in steps of 0.25. 0 means none. |
 | `festivals` | The festivals your office takes off, and how many days each. Remove a line to work through that festival. |

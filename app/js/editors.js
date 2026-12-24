@@ -67,9 +67,11 @@ export function festivalEditor(chosen, today, onchange) {
   return h('ul', { class: 'festivals' }, list.map(({ id, days, next }) => {
     const name = festivalName(id);
     const length = chosen[id] ?? days;
+    const lengths = Array.from({ length: 10 }, (_, i) => i + 1);
+    if (!lengths.includes(length)) lengths.push(length);
     const count = select(
       `days-${id}`,
-      Array.from({ length: 10 }, (_, i) => [i + 1, countDays(i + 1)]),
+      lengths.map((n) => [n, countDays(n)]),
       length,
       (value) => onchange(id, value),
       { 'aria-label': t('daysFor', { name }), hidden: !chosen[id] },

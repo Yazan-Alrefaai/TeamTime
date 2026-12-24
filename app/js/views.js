@@ -370,9 +370,15 @@ export function settingsView(app) {
           max: today,
           onchange: (e) => {
             const day = fullYear(e.target.value);
-            if (isDay(day) && day <= today) app.update((s) => { s.startDate = day; });
+            const ok = isDay(day) && day <= dayOf(Date.now());
+            if (ok) app.update((s) => { s.startDate = day; });
+            // The date stays as typed: a year typed after the day passes through dates that can't be used.
+            if (ok) e.target.removeAttribute('aria-invalid');
+            else e.target.setAttribute('aria-invalid', 'true');
+            const { startDate } = app.state;
+            document.getElementById('start-date-error').textContent = ok ? '' : t('badStartDate', { day: dateRange(startDate, startDate, yearOf(today)) });
           },
-        }), t('countNote')),
+        }), t('countNote'), h('p', { class: 'error', id: 'start-date-error', role: 'alert' })),
       ),
     ),
     h(

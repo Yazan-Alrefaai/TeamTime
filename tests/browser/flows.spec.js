@@ -803,6 +803,55 @@ describe('settings', () => {
     assert.equal(await tt.run(() => document.getElementById('plan-0').value), '240');
   });
 
+  test('a festival of more than ten days keeps its length, also when ticked again', async () => {
+    await tt.open({ state: person({ festivals: { 'eid-al-adha': 12 } }), tab: 'settings' });
+    assert.equal(await tt.run(() => document.getElementById('days-eid-al-adha').selectedOptions[0].textContent), '12 days');
+    await tt.click('#festival-eid-al-adha');
+    assert.deepEqual((await tt.saved()).festivals, {});
+    await tt.click('#festival-eid-al-adha');
+    assert.deepEqual((await tt.saved()).festivals, { 'eid-al-adha': 12 });
+  });
+
+  test('a day that can’t be counted from is explained beside the field', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    const error = () => tt.text('#start-date-error');
+    for (const day of ['2027-01-15', '']) {
+      await tt.fill('#start-date', day);
+      assert.equal(await error(), 'Choose today or an earlier day. You’re still counting since December 13.', day);
+      assert.equal(await tt.run(() => document.getElementById('start-date').getAttribute('aria-invalid')), 'true');
+      assert.equal((await tt.saved()).startDate, '2026-12-13');
+      await tt.fill('#start-date', '2026-12-13');
+      assert.equal(await error(), '');
+    }
+    await tt.fill('#start-date', '2026-01-05');
+    assert.equal((await tt.saved()).startDate, '2026-01-05');
+    assert.equal(await tt.run(() => document.getElementById('start-date').hasAttribute('aria-invalid')), false);
+  });
+
+  test('after erasing everything, a new start opens the week', async () => {
+    await tt.open({ state: person() });
+    await tt.click('#step-back');
+    await tt.toTab('settings');
+    await tt.click('#erase');
+    await tt.submit();
+    await tt.until(() => document.getElementById('app').dataset.tab === 'setup');
+    assert.equal(await tt.run(() => location.hash), '');
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab !== 'setup');
+    assert.equal(await tt.run(() => document.getElementById('app').dataset.tab), 'week');
+    assert.equal(await tt.text('#view-title'), 'December 13 – 19');
+  });
+
+  test('a backup can be saved from the question about erasing', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.click('#erase');
+    await tt.click('dialog footer button:first-child');
+    await tt.until(() => globalThis.test.files.length === 1);
+    assert.equal(await tt.run(() => globalThis.test.files[0].name), `TeamTime-backup-${TODAY}.json`);
+    await tt.noDialog();
+    assert.ok((await tt.saved()).lastBackup, 'nothing is erased');
+  });
+
   test('switching to Arabic turns the page around, and back', async () => {
     await tt.open({ state: person(), tab: 'settings' });
     await tt.click('#lang-ar');

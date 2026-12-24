@@ -39,6 +39,8 @@ export function readTeam(raw) {
     else problems.push(`weekStartsOn must be a day name like "sunday", not ${JSON.stringify(raw.weekStartsOn)}.`);
   }
 
+  // A day left out has no hours, not the usual ones: Friday must not become a workday because nobody mentioned it.
+  if (raw.hoursPerDay) team.minutes.fill(0);
   for (const [name, hours] of Object.entries(raw.hoursPerDay ?? {})) {
     const index = WEEKDAYS.indexOf(name);
     const minutes = hours * 60;

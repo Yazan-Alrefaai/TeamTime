@@ -210,6 +210,7 @@ function run(storage) {
         store.erase();
         window.scrollTo(0, 0);
       },
+      secondary: { label: t('saveBackup'), run: app.saveBackup },
     }),
 
     canInstall: () => {
@@ -358,6 +359,9 @@ function run(storage) {
 
   function build() {
     if (!store.state) {
+      // Whatever was open before everything was erased, a new start begins with this week.
+      Object.assign(app, { tab: 'week', weekDay: null, monthDay: null });
+      if (VIEWS[location.hash.slice(1)]) history.replaceState(null, '', location.pathname + location.search);
       const rules = rulesForSetup();
       draft ??= startDraft(rules);
       applyLanguage(draft.lang);
