@@ -83,6 +83,8 @@ export const dayOffName = (off) => {
 /** A whole day in one sentence, for screen readers. */
 export function describeDay(d, today) {
   const day = fullDay(d.day);
+  // Half a day off that hasn't come is planned, like any other day ahead.
+  if (d.off && d.target && d.day > today) return t('dayHalfPlanned', { day, name: dayOffName(d.off), h: duration(d.target) });
   if (d.off && d.target) return t('dayHalfOff', { day, name: dayOffName(d.off), h: duration(d.worked), target: duration(d.target) });
   if (d.off && !d.worked) return t('dayOffLabel', { day, name: dayOffName(d.off) });
   if (d.off) return t('dayOffWorked', { day, name: dayOffName(d.off), h: duration(d.worked) });

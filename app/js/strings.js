@@ -74,6 +74,7 @@ export const STRINGS = {
     dayOffLabel: '{day}: {name}',
     dayOffWorked: '{day}: {name}, {h}',
     dayHalfOff: '{day}: {name}, {h} of {target}',
+    dayHalfPlanned: '{day}: {name}, {h} planned',
 
     workedLabel: 'Worked',
     plannedLabel: 'Planned',
@@ -397,6 +398,7 @@ export const STRINGS = {
     dayOffLabel: '{day}: {name}',
     dayOffWorked: '{day}: {name}، {h}',
     dayHalfOff: '{day}: {name}، {h} من {target}',
+    dayHalfPlanned: '{day}: {name}، المخطط {h}',
 
     workedLabel: 'المنجز',
     plannedLabel: 'المخطط',

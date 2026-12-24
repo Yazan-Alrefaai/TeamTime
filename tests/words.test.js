@@ -126,3 +126,12 @@ test('every kind of day is described in words, for people who can’t see its bu
   assert.equal(countWorkdays(1), '1 workday');
   assert.equal(countWorkdays(8), '8 workdays');
 });
+
+test('half a day off that is still to come is planned, not worked, for those who hear the page too', () => {
+  const half = { day: '2026-12-19', worked: 0, plan: 300, target: 150, off: { kind: 'vacation', half: true }, running: null };
+  setLanguage('en', 'en-GB');
+  assert.equal(plain(describeDay(half, '2026-12-17')), 'Saturday 19 December: Half-day vacation, 2h 30m planned');
+  assert.equal(plain(describeDay(half, '2026-12-19')), 'Saturday 19 December: Half-day vacation, 0h of 2h 30m', 'today has begun');
+  setLanguage('ar', 'en-GB');
+  assert.match(plain(describeDay(half, '2026-12-17')), /^السبت.*19 كانون الأول: إجازة لنصف يوم، المخطط 2 س 30 د$/);
+});
