@@ -676,26 +676,43 @@ function run(storage) {
 /** Keep a copy of the app for use offline, and offer new versions when they are ready. */
 async function keepOffline() {
   if (version === 'dev' || !('serviceWorker' in navigator)) return;
-  const registration = await navigator.serviceWorker.register('sw.js');
-  const offer = (worker) => toast(t('updateReady'), {
+  let registration;
+  let asked = false; // Someone pressed Reload in this window.
+  let switched = false; // Someone did in another window, so this one still shows the old version.
+  const offer = () => toast(t('updateReady'), {
     label: t('reload'),
     run: () => {
-      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-      worker.postMessage('activate');
+      const { waiting } = registration;
+      if (!waiting) {
+        location.reload();
+        return;
+      }
+      asked = true;
+      waiting.postMessage('activate');
     },
   }, { stay: true });
   const isUpdate = () => Boolean(navigator.serviceWorker.controller);
-  if (registration.waiting && isUpdate()) offer(registration.waiting);
+  let controlled = isUpdate();
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (asked) location.reload();
+    else if (controlled) {
+      switched = true;
+      offer();
+    }
+    controlled = true; // The first time is only the first visit.
+  });
+  registration = await navigator.serviceWorker.register('sw.js');
+  if (registration.waiting && isUpdate()) offer();
   registration.addEventListener('updatefound', () => {
     const worker = registration.installing;
     worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed' && isUpdate()) offer(worker);
+      if (worker.state === 'installed' && isUpdate()) offer();
     });
   });
   // Any later message replaces the offer, so it comes back whenever the app is in front again.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (registration.waiting && isUpdate()) offer(registration.waiting);
+    if (switched || (registration.waiting && isUpdate())) offer();
     registration.update().catch(() => {});
   });
 }
