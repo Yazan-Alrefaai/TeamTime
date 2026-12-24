@@ -191,6 +191,16 @@ describe('forgetting to start or stop', () => {
     assert.equal(saved.active, null);
     assert.deepEqual(saved.days[TODAY], [{ in: 540, out: 1050 }]);
   });
+
+  test('the time someone left can be after TeamTime asked', async () => {
+    await tt.open({ state: running(TODAY, 300), time: '18:05' });
+    await tt.until(() => document.querySelector('dialog[open] #left-at'));
+    await tt.pass(30);
+    await tt.fill('#left-at', '18:20');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).days[TODAY], [{ in: 300, out: 1100 }]);
+  });
 });
 
 describe('correcting a day', () => {
@@ -226,6 +236,90 @@ describe('correcting a day', () => {
       assert.ok(found.includes(message), `${start}–${end}: ${JSON.stringify(found)}`);
     }
     assert.deepEqual((await tt.saved()).days[TODAY], [{ in: 480, out: 540 }]);
+  });
+
+  // Someone opens the dialog, is called away, and comes back to it.
+  test('a time that has come since the dialog was opened can be saved', async () => {
+    await tt.open({ state: person(), time: '10:00' });
+    await tt.click('#fix-day');
+    await tt.pass(20);
+    await tt.fill(startOf(1), '09:00');
+    await tt.fill(endOf(1), '10:15');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).days[TODAY], [{ in: 540, out: 615 }]);
+
+    await tt.open({ state: person({ active: { day: TODAY, in: 540 } }), time: '10:00' });
+    await tt.click('#fix-day');
+    await tt.pass(20);
+    await tt.fill(startOf(1), '10:10');
+    await tt.submit();
+    await tt.noDialog();
+    assert.equal((await tt.saved()).active.in, 610);
+  });
+
+  test('after a mistake, the focus is in the box to change', async () => {
+    const focused = () => tt.run(() => [...document.querySelectorAll('dialog .entry input')].indexOf(document.activeElement));
+    await tt.open({ state: person({ days: { [TODAY]: [{ in: 480, out: 540 }] } }), time: '10:00' });
+    await tt.click(`#day-${TODAY}`);
+    await tt.click('#add-hours');
+    // The third box is the new start, and the fourth the new end.
+    for (const [start, end, box] of [['09:30', '11:00', 3], ['11:00', '11:30', 2], ['09:30', '', 3], ['', '09:30', 2], ['09:30', '09:30', 3], ['08:30', '09:30', 2]]) {
+      await tt.fill(startOf(2), start);
+      await tt.fill(endOf(2), end);
+      await tt.submit();
+      assert.equal(await focused(), box, `${start}–${end}`);
+    }
+
+    await tt.open({ state: person({ active: { day: TODAY, in: 540 } }), time: '10:00' });
+    await tt.click('#fix-day');
+    for (const [start, end, box] of [['11:00', '', 0], ['', '', 0], ['09:00', '10:30', 1]]) {
+      await tt.fill(startOf(1), start);
+      await tt.fill(endOf(1), end);
+      await tt.submit();
+      assert.equal(await focused(), box, `running, ${start}–${end}`);
+    }
+  });
+
+  test('an end that makes a day very long is asked about, and saved the second time', async () => {
+    await tt.open({ state: person() });
+    await tt.click('#day-2026-12-14');
+    await tt.fill(endOf(1), '05:00');
+    await tt.submit();
+    assert.deepEqual(await problems(), ['That’s 20h. Correct it, or press Save again if it’s right.']);
+    assert.deepEqual((await tt.saved()).days['2026-12-14'], [{ in: 540, out: 1080 }]);
+    // Other times are asked about again.
+    await tt.fill(endOf(1), '06:00');
+    await tt.submit();
+    assert.match((await problems())[0], /^That’s 21h/);
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).days['2026-12-14'], [{ in: 540, out: 1800 }]);
+    // Hours that were already there are not asked about.
+    await tt.click('#day-2026-12-14');
+    await tt.click('#day-kind-sick');
+    await tt.submit();
+    await tt.noDialog();
+    assert.equal((await tt.saved()).marks['2026-12-14'], 'sick');
+  });
+
+  test('an end before the start of the running clock is called that', async () => {
+    await tt.open({ state: person({ active: { day: TODAY, in: 540 } }), time: '10:00' });
+    await tt.click('#fix-day');
+    await tt.fill('#active-end', '08:30');
+    assert.equal(await tt.text('dialog .entry-now'), '23h 30m, next day');
+    await tt.submit();
+    assert.deepEqual(await problems(), ['The end is before the start.']);
+  });
+
+  test('hours on a day after the clock was started say that the clock is still running', async () => {
+    await tt.open({ state: person({ active: { day: '2026-12-16', in: 1260 }, days: {} }), time: '07:00' });
+    await tt.click(`#day-${TODAY}`);
+    await tt.fill(startOf(1), '05:00');
+    await tt.fill(endOf(1), '06:00');
+    await tt.submit();
+    const [found] = await problems();
+    assert.match(found, /^The clock has been running since Wednesday.* 9:00\sPM\. Press Stop work first\.$/);
   });
 
   test('removing a day’s hours leaves the day empty', async () => {

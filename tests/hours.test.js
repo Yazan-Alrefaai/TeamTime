@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays, dayOf, fullYear, isDay, monthRange, msAt, weekRange, weekday } from '../app/js/dates.js';
 import {
-  averageDay, changePlan, dayBalance, daysIn, entryProblems, finish, likelyEnd, looksForgotten, planOn, stillToWork, sumUp,
-  toEntry, usualStart,
+  averageDay, changePlan, dayBalance, daysIn, entryProblems, finish, isVeryLong, likelyEnd, looksForgotten, planOn, stillToWork,
+  sumUp, toEntry, usualStart,
 } from '../app/js/hours.js';
 import { newState } from '../app/js/store.js';
 
@@ -173,6 +173,29 @@ test('edited hours cannot overlap the running clock', () => {
   assert.deepEqual(entryProblems(state, SUN, [entry(9, 15)], now), ['overlap']);
   assert.deepEqual(entryProblems(state, SUN, [entry(9, 12)], now, 11 * H), ['overlap'], 'after moving the start back');
   assert.deepEqual(entryProblems(state, addDays(SUN, -1), [entry(9, 17)], now), [null], 'the day before is free');
+});
+
+test('hours that overlap a clock from an earlier day say so', () => {
+  const state = stateWith({ active: { day: SUN, in: 21 * H, since: msAt(SUN, 21 * H) } });
+  const now = msAt(day(1), 7 * H);
+  assert.deepEqual(entryProblems(state, day(1), [entry(5, 6)], now), ['clockRunning']);
+  assert.deepEqual(entryProblems(state, SUN, [toEntry(20 * H, 22 * H)], now), ['overlap'], 'the clock is in that day’s dialog');
+});
+
+test('an end that hasn’t come yet is either too late or before the start', () => {
+  const problem = (start, end, now) => entryProblems(stateWith(), SUN, [toEntry(start * H, end * H)], now)[0];
+  assert.equal(problem(9, 8.5, msAt(SUN, 10 * H)), 'backwards');
+  assert.equal(problem(9, 11, msAt(SUN, 10 * H)), 'future');
+  assert.equal(problem(11, 8, msAt(SUN, 10 * H)), 'future', 'the start hasn’t come either');
+  assert.equal(problem(9, 0, msAt(SUN, 10 * H)), 'future', 'midnight');
+  assert.equal(problem(21, 8, msAt(day(1), 7 * H)), 'future', 'a night shift that isn’t over');
+});
+
+test('very long hours are asked about, unless a day that long is planned', () => {
+  assert.equal(isVeryLong({ in: 9 * H, out: 29 * H }, 8 * H), true);
+  assert.equal(isVeryLong({ in: 9 * H, out: 25 * H }, 8 * H), false);
+  assert.equal(isVeryLong({ in: 8 * H, out: 31 * H }, 24 * H), false);
+  assert.equal(isVeryLong({ in: 9 * H, out: null }, 8 * H), false);
 });
 
 test('an end before the start means the next day', () => {

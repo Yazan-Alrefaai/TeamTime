@@ -137,23 +137,36 @@ export function toEntry(start, end) {
   return { in: start, out: end < start ? end + DAY_MINUTES : end };
 }
 
-/** What is wrong with each edited entry: 'missing', 'same', 'future', 'overlap' or null. */
+// The longest day someone can choose when they plan their week.
+const LONG_DAY = 16 * 60;
+
+/** True for hours so long that one of the times is probably a slip, such as 5 in the morning for 5 in the afternoon. */
+export const isVeryLong = (entry, plan) => entry.in != null && entry.out != null && entry.out - entry.in > Math.max(LONG_DAY, plan);
+
+/**
+ * What is wrong with each edited entry: 'missing', 'same', 'future', 'backwards' (the end is before the start, and the
+ * next day hasn't come), 'clockRunning' (since an earlier day), 'overlap' or null.
+ */
 export function entryProblems(state, day, entries, now, activeIn = state.active?.in) {
   const shift = (list, by) => (list ?? []).map((e) => ({ in: e.in + by, out: e.out + by }));
   const others = [
     ...shift(state.days[addDays(day, -1)], -DAY_MINUTES),
     ...shift(state.days[addDays(day, 1)], DAY_MINUTES),
   ];
+  const clashes = (a, b) => b.in != null && b.out != null && a.in < b.out && b.in < a.out;
+  let sinceEarlier = null;
   if (state.active) {
     const start = state.active.day === day ? activeIn : state.active.in;
-    others.push({ in: start + daysBetween(day, state.active.day) * DAY_MINUTES, out: Infinity });
+    const running = { in: start + daysBetween(day, state.active.day) * DAY_MINUTES, out: Infinity };
+    if (state.active.day < day) sinceEarlier = running;
+    else others.push(running);
   }
   const limit = minutesAfter(day, now);
   return entries.map((entry, i) => {
     if (entry.in == null || entry.out == null) return 'missing';
     if (entry.in === entry.out) return 'same';
-    if (entry.out > limit) return 'future';
-    const clashes = (e) => e.in != null && e.out != null && entry.in < e.out && e.in < entry.out;
-    return others.some(clashes) || entries.some((e, j) => j !== i && clashes(e)) ? 'overlap' : null;
+    if (entry.out > limit) return entry.in <= limit && limit < DAY_MINUTES && entry.out > DAY_MINUTES ? 'backwards' : 'future';
+    if (sinceEarlier && clashes(entry, sinceEarlier)) return 'clockRunning';
+    return others.some((e) => clashes(entry, e)) || entries.some((e, j) => j !== i && clashes(entry, e)) ? 'overlap' : null;
   });
 }

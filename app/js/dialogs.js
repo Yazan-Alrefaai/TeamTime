@@ -2,7 +2,7 @@
 
 import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
-import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
+import { DAY_MINUTES, elapsed, entryProblems, isVeryLong, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
 import { button, choice, field, h, icon, openDialog, toast } from './ui.js';
@@ -32,9 +32,11 @@ export function openDay(app, day) {
 
   const list = h('div', { class: 'entries' });
   const sum = h('p', { class: 'entries-sum', 'aria-live': 'polite' });
-  const activeError = h('p', { class: 'error', role: 'alert' });
+  // The boxes and the error of the running clock, like those of a row.
+  const activeRow = { error: h('p', { class: 'error', role: 'alert' }) };
   const toEntries = () => rows.map((r) => toEntry(fromClock(r.start), fromClock(r.end)));
   const isWhole = (e) => e.in != null && e.out != null && e.out !== e.in;
+  const lengthOf = (e) => duration(e.out - e.in) + (e.out > DAY_MINUTES ? `, ${t('nextDay')}` : '');
 
   /** Several times on one day are added up, so nobody has to. */
   function addUp() {
@@ -58,18 +60,19 @@ export function openDay(app, day) {
     const measure = () => {
       const e = toEntry(fromClock(row.start), fromClock(row.end));
       remove.hidden = rows.length === 1 && !row.start && !row.end;
-      result.textContent = isWhole(e) ? duration(e.out - e.in) + (e.out > DAY_MINUTES ? `, ${t('nextDay')}` : '') : '';
+      result.textContent = isWhole(e) ? lengthOf(e) : '';
       row.error.textContent = '';
       addUp();
     };
     measure();
     row.input = timeInput(row.start, t('startTime'), (v) => { row.start = v; measure(); });
+    row.endInput = timeInput(row.end, t('endTime'), (v) => { row.end = v; measure(); });
     return h(
       'div',
       { class: 'entry' },
       row.input,
       h('span', { 'aria-hidden': 'true' }, '–'),
-      timeInput(row.end, t('endTime'), (v) => { row.end = v; measure(); }),
+      row.endInput,
       result,
       remove,
       row.error,
@@ -82,20 +85,22 @@ export function openDay(app, day) {
       const length = h('span', { class: 'entry-now' });
       const measure = () => {
         const e = toEntry(fromClock(activeStart), fromClock(activeEnd));
-        length.textContent = isWhole(e) ? duration(e.out - e.in) : t('stillRunning');
-        activeError.textContent = '';
+        length.textContent = isWhole(e) ? lengthOf(e) : t('stillRunning');
+        activeRow.error.textContent = '';
         addUp();
       };
       measure();
+      activeRow.input = timeInput(activeStart, t('startTime'), (v) => { activeStart = v; measure(); });
+      activeRow.endInput = timeInput(activeEnd, t('endTime'), (v) => { activeEnd = v; measure(); }, { id: 'active-end' });
       list.append(
         h(
           'div',
           { class: 'entry' },
-          timeInput(activeStart, t('startTime'), (v) => { activeStart = v; measure(); }),
+          activeRow.input,
           h('span', { 'aria-hidden': 'true' }, '–'),
-          timeInput(activeEnd, t('endTime'), (v) => { activeEnd = v; measure(); }, { id: 'active-end' }),
+          activeRow.endInput,
           length,
-          activeError,
+          activeRow.error,
         ),
         h('p', { class: 'note' }, t('stopEarlier')),
       );
@@ -120,14 +125,34 @@ export function openDay(app, day) {
     return offer;
   }
 
+  // Very long hours are saved the second time, if they are still the same. The ones already there are not asked about.
+  const isSame = (a) => (b) => a.in === b.in && a.out === b.out;
+  const savedBefore = state.days[day] ?? [];
+  let asked = savedBefore;
+
+  function explain(problem, entry) {
+    if (problem === 'veryLong') return t(problem, { h: duration(entry.out - entry.in) });
+    if (problem === 'clockRunning') return t(problem, { day: fullDay(state.active.day), time: timeOfDay(state.active.in) });
+    return t(problem);
+  }
+
+  /** Which box to change: the end, unless it's the start that is missing, still to come or in other hours. */
+  function boxToChange(problem, entry, row, now) {
+    const start = entry.in == null || problem === 'overlap' || problem === 'clockRunning' || (problem === 'future' && msAt(day, entry.in) > now);
+    return start ? row.input : row.endInput;
+  }
+
   function submit() {
+    // Not the time the dialog opened: people get called away and come back to it.
+    const now = Date.now();
     rows = rows.filter((r) => r.start || r.end);
     const entries = toEntries();
     const activeIn = active && fromClock(activeStart);
     // An end time on the running clock stops it then, and that time is checked like any other entry.
     const stopped = active && activeEnd ? toEntry(activeIn, fromClock(activeEnd)) : null;
     const checked = stopped ? [...entries, stopped] : entries;
-    const problems = entryProblems(stopped ? { ...state, active: null } : state, day, checked, now, activeIn ?? active?.in);
+    const problems = entryProblems(stopped ? { ...state, active: null } : state, day, checked, now, activeIn ?? active?.in)
+      .map((p, i) => p ?? (isVeryLong(checked[i], planned) && !asked.some(isSame(checked[i])) ? 'veryLong' : null));
     const rowProblems = stopped ? problems.slice(0, -1) : problems;
     let activeProblem = null;
     if (active && activeIn == null) activeProblem = 'missing';
@@ -135,9 +160,14 @@ export function openDay(app, day) {
     else if (stopped) activeProblem = problems.at(-1);
     if (activeProblem || rowProblems.some(Boolean)) {
       draw();
-      rowProblems.forEach((p, i) => { if (p) rows[i].error.textContent = t(p); });
-      if (activeProblem) activeError.textContent = t(activeProblem);
-      rows[rowProblems.findIndex(Boolean)]?.input.focus();
+      asked = [...asked, ...checked.filter((_, i) => problems[i] === 'veryLong')];
+      const wrong = rowProblems.map((p, i) => [p, entries[i], rows[i]]);
+      wrong.push([activeProblem, stopped ?? { in: activeIn, out: null }, activeRow]);
+      const found = wrong.filter(([p]) => p);
+      for (const [p, entry, row] of found) row.error.textContent = explain(p, entry);
+      // Of two that overlap, the one the person changed.
+      const [p, entry, row] = found.find(([, e]) => !savedBefore.some(isSame(e))) ?? found[0];
+      boxToChange(p, entry, row, now).focus();
       return false;
     }
     return app.change(t('daySaved', { day: fullDay(day) }), (s) => {
@@ -275,7 +305,7 @@ export function openForgotten(app, { oncancel }) {
     submitLabel: t('saveHours'),
     submit() {
       const e = entry();
-      const [problem] = entryProblems({ ...state, active: null }, active.day, [e], now);
+      const [problem] = entryProblems({ ...state, active: null }, active.day, [e], Date.now());
       if (problem) {
         error.textContent = t(problem);
         input.focus();
@@ -287,7 +317,7 @@ export function openForgotten(app, { oncancel }) {
     secondary: elapsed(active, now) < DAY_MINUTES && {
       label: t('stillWorking'),
       replacesCancel: true,
-      run: () => app.update((s) => { if (s.active) s.active.stillWorkingAt = now; }),
+      run: () => app.update((s) => { if (s.active) s.active.stillWorkingAt = Date.now(); }),
     },
     oncancel,
   });
