@@ -34,8 +34,9 @@ export function openDay(app, day) {
   const usual = daysOffByDay({ ...state, marks: {} }, team, day, day).get(day);
   const usualKind = usual?.kind ?? 'work';
   let kind = state.marks[day] ?? usualKind;
-  // A holiday the person skipped still has its name here, so it can be chosen again.
-  const skipped = listDaysOff(state, team, day, day, { withRemoved: true }).find((d) => d.removed);
+  // A holiday the person skipped still has its name here, so it can be chosen again. Only a holiday: a day marked as
+  // vacation or sick gets no name from a skipped one (see listDaysOff), so the dialog mustn't promise it.
+  const skipped = listDaysOff(state, team, day, day, { withRemoved: true }).find((d) => d.removed && d.kind === 'holiday');
   const kindLabel = (k) => {
     const named = [usual, skipped].find((d) => d?.kind === k);
     return named ? dayOffName(named) : t(k);

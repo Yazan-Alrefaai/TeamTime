@@ -1551,6 +1551,27 @@ describe('days off', () => {
     assert.equal(await tt.has('.off-removed'), false, 'it is taken after all');
   });
 
+  test('a skipped vacation of your own lends no name to the day’s dialog, because the day wouldn’t get it', async () => {
+    const summer = { id: 'sum', name: 'Summer', kind: 'vacation', from: '2025-12-20', to: '2025-12-22', yearly: true };
+    const skipped = (kind) => person({ daysOff: [{ ...summer, kind }], changes: { 'own:sum@2026': null } });
+    const kinds = () => tt.run(() => [...document.querySelectorAll('dialog [name=day-kind]')].map((el) => el.closest('label').innerText.trim()));
+    await tt.open({ state: skipped('vacation'), tab: 'month' });
+    await tt.click('#cell-2026-12-21');
+    assert.deepEqual(await kinds(), ['A normal day', 'Holiday', 'Vacation', 'Sick day']);
+    await tt.click('#day-kind-vacation');
+    await tt.submit();
+    await tt.noDialog();
+    await tt.shows('.legend li', /^Vacation December 21$/);
+    // A skipped holiday of your own does lend it, and the day keeps the name.
+    await tt.open({ state: skipped('holiday'), tab: 'month' });
+    await tt.click('#cell-2026-12-21');
+    assert.deepEqual(await kinds(), ['A normal day', 'Summer', 'Vacation', 'Sick day']);
+    await tt.click('#day-kind-holiday');
+    await tt.submit();
+    await tt.noDialog();
+    await tt.shows('.legend li', /^Summer December 21$/);
+  });
+
   test('skipping next year’s holiday names the year', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     await tt.click(`[id="off-${encodeURIComponent('new-year@2027')}"]`);
