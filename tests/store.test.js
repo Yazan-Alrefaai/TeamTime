@@ -114,6 +114,29 @@ test('damaged data is still reported when there is no room for a copy', () => {
   assert.equal(storage.data.get('teamtime:data'), '{"version":1,');
 });
 
+test('data stops being called damaged once something else is saved, or everything is erased', () => {
+  const broken = { 'teamtime:data': '{"version":1,"name":' };
+  const begun = createStore(fakeStorage(broken));
+  begun.open();
+  assert.equal(begun.damaged, true);
+  begun.replace(newState(TEAM, '2026-12-06'));
+  assert.equal(begun.damaged, false, 'a fresh start, or a restored backup');
+  begun.erase();
+  assert.equal(begun.damaged, false, 'erased after that');
+
+  const erased = createStore(fakeStorage(broken));
+  erased.open();
+  erased.erase();
+  assert.equal(erased.damaged, false, 'erased straight away');
+
+  const storage = fakeStorage(broken);
+  const other = createStore(storage);
+  other.open();
+  storage.removeItem('teamtime:data');
+  other.reload('teamtime:data');
+  assert.equal(other.damaged, false, 'erased in another window');
+});
+
 test('a backup brings everything back', () => {
   assert.deepEqual(fromBackup(toBackup(used(), '2026-12-10T10:00:00Z')), used());
 });

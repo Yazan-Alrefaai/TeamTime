@@ -109,6 +109,18 @@ describe('starting out', () => {
       assert.ok(gap >= 0 && gap < 80, `the button is ${gap}px below the message`);
     }
   });
+
+  test('that message goes once hours are saved, and doesn’t come back when everything is erased', async () => {
+    await tt.open({ storage: { 'teamtime:data': '{"version":1,"name":' } });
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    await tt.toTab('settings');
+    await tt.click('#erase');
+    await tt.submit();
+    await tt.until(() => document.getElementById('app').dataset.tab === 'setup');
+    const notices = await tt.run(() => [...document.querySelectorAll('.setup .notice')].filter((el) => !el.hidden).map((el) => el.textContent));
+    assert.equal(notices.some((text) => /couldn’t be read/.test(text)), false, notices.join(' | '));
+  });
 });
 
 describe('starting out while the team’s settings are missing or late', () => {

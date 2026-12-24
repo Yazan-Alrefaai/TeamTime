@@ -173,6 +173,7 @@ export function createStore(storage) {
 
   const read = () => {
     const text = storage.getItem(KEY);
+    damaged = false;
     if (text === null) return null;
     try {
       return cleanState(JSON.parse(text));
@@ -190,12 +191,16 @@ export function createStore(storage) {
   const save = (next) => {
     storage.setItem(KEY, JSON.stringify(next));
     state = next;
+    damaged = false;
     tell();
   };
 
   return {
     get state() { return state; },
-    /** True when saved data existed but couldn't be read. A copy is kept under another key if there is room. */
+    /**
+     * True when the saved data couldn't be read, until something readable is saved or everything is erased. A copy is
+     * kept under another key if there is room.
+     */
     get damaged() { return damaged; },
     open() {
       state = read();
@@ -212,6 +217,7 @@ export function createStore(storage) {
       storage.removeItem(KEY);
       storage.removeItem(DAMAGED_KEY);
       state = null;
+      damaged = false;
       tell();
     },
     /** Pick up a change made in another window. Returns false if it wasn't to this data. */
