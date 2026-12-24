@@ -69,6 +69,21 @@ test('team holidays: one date, a range, and every year', () => {
   assert.equal(listDaysOff(stateWith(), team, '2029-01-01', '2029-12-31').length, 1);
 });
 
+test('a skipped holiday keeps its name on a day the person still marks as a holiday', () => {
+  const { team } = readTeam({ holidays: [{ name: 'Founding day', from: '2026-12-07' }] });
+  const state = stateWith({
+    festivals: { christmas: 1 },
+    changes: { 'christmas@2026': null, 'team:Founding day@2026-12-07': null },
+    marks: { '2026-12-25': 'holiday', '2026-12-07': 'holiday', '2026-12-08': 'holiday' },
+  });
+  const list = listDaysOff(state, team, '2026-12-01', '2026-12-31');
+  assert.deepEqual(list.map((d) => [d.key, d.festival, d.name]), [
+    ['mark:2026-12-07', undefined, 'Founding day'], ['mark:2026-12-08', undefined, undefined], ['mark:2026-12-25', 'christmas', undefined],
+  ]);
+  const asSick = { ...state, marks: { '2026-12-25': 'sick' } };
+  assert.equal(listDaysOff(asSick, team, '2026-12-01', '2026-12-31')[0].festival, undefined);
+});
+
 test('days off that apply: not one the person works through, and only one for each day', () => {
   const base = { festivals: { christmas: 1, 'eid-al-fitr': 3 } };
   const keys = (changes, from = '2026-12-01', to = '2026-12-31') => appliedDaysOff(stateWith({ ...base, ...changes }), TEAM, from, to).map((d) => d.key);

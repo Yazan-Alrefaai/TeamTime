@@ -786,6 +786,42 @@ describe('days off', () => {
     assert.deepEqual([saved.marks, saved.changes], [{}, state.changes]);
   });
 
+  test('a skipped holiday can be put back once it is past, and its day keeps the holiday’s name', async () => {
+    const state = person({ changes: { 'christmas@2026': null } });
+    await tt.open({ state, day: '2026-12-28', tab: 'daysOff' });
+    await tt.click('#earlier-summary');
+    assert.match(await tt.text('#earlier .off-removed'), /^Christmas Friday, December 25 Not taken in 2026/);
+    await tt.click(`[id="back-${encodeURIComponent('christmas@2026')}"]`);
+    await tt.until(() => !document.querySelector('.off-removed'));
+    assert.deepEqual((await tt.saved()).changes, {});
+
+    await tt.open({ state, day: '2026-12-28', tab: 'month' });
+    await tt.click('[id="cell-2026-12-25"]');
+    assert.equal(await tt.run(() => document.getElementById('day-kind-holiday').closest('label').innerText.trim()), 'Christmas');
+    await tt.click('#day-kind-holiday');
+    await tt.submit();
+    await tt.noDialog();
+    await tt.shows('.legend', /^Christmas December 25$/);
+    assert.deepEqual((await tt.saved()).marks, { '2026-12-25': 'holiday' });
+    await tt.toTab('daysOff');
+    assert.equal(await tt.has('.off-removed'), false, 'it is taken after all');
+  });
+
+  test('skipping next year’s holiday names the year', async () => {
+    await tt.open({ state: person(), tab: 'daysOff' });
+    await tt.click(`[id="off-${encodeURIComponent('new-year@2027')}"]`);
+    assert.equal(await tt.text('dialog .btn-danger-quiet'), 'Don’t take it in 2027');
+    await tt.click('dialog .btn-danger-quiet');
+    await tt.noDialog();
+    await tt.shows('.off-removed', /Not taken in 2027/);
+    assert.match(await tt.text('#toast'), /^Not taken in 2027: New Year’s Day\./);
+
+    // Moved into December it is still next year's.
+    await tt.open({ state: person({ changes: { 'new-year@2027': { from: '2026-12-31', to: '2026-12-31' } } }), tab: 'daysOff' });
+    await tt.click(`[id="off-${encodeURIComponent('new-year@2027')}"]`);
+    assert.equal(await tt.text('dialog .btn-danger-quiet'), 'Don’t take it in 2027');
+  });
+
   test('a day is listed once when it was marked as something else than its holiday', async () => {
     await tt.open({ state: person({ marks: { '2026-12-25': 'vacation' } }), tab: 'month' });
     assert.equal(await tt.text('.legend'), 'Vacation December 25');

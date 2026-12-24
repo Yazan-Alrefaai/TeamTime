@@ -141,7 +141,7 @@ function run(storage) {
     /** Change a festival or team holiday for one year: dates, null for not taken, undefined for as calculated. */
     changeHoliday(holiday, change) {
       const said = change === null ? 'offSkipped' : 'offSaved';
-      return app.change(t(holiday.removed ? 'offBack' : said, { name: dayOffName(holiday) }), (s) => {
+      return app.change(t(holiday.removed ? 'offBack' : said, { name: dayOffName(holiday), year: holiday.year }), (s) => {
         if (change === undefined) delete s.changes[holiday.key];
         else s.changes[holiday.key] = change;
       });

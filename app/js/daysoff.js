@@ -81,8 +81,10 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   const add = (entry) => {
     if (entry.from <= to && entry.to >= from) list.push(entry);
   };
+  const skipped = [];
   const addShared = (key, start, length, rest) => {
     const change = state.changes[key];
+    if (change === null) skipped.push({ from: start, to: addDays(start, length - 1), festival: rest.festival, name: rest.name });
     if (change === null && !withRemoved) return;
     add({
       key,
@@ -90,6 +92,7 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
       ...rest,
       from: change?.from ?? start,
       to: change?.to ?? addDays(start, length - 1),
+      year: yearOf(start), // The one it belongs to, also when it was moved over New Year.
       changed: Boolean(change),
       removed: change === null,
     });
@@ -118,7 +121,10 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   }
   for (const d of state.daysOff) if (!d.yearly) add({ ...d, key: `own:${d.id}`, source: 'own' });
   for (const [day, kind] of Object.entries(state.marks)) {
-    if (kind !== 'work') add({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day });
+    if (kind === 'work') continue;
+    // A holiday the person skipped, and then took on this day after all, keeps its name.
+    const { festival, name } = (kind === 'holiday' && skipped.find((s) => s.from <= day && s.to >= day)) || {};
+    add({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day, ...(festival && { festival }), ...(name && { name }) });
   }
   return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }

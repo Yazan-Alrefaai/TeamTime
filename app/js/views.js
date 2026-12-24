@@ -270,7 +270,7 @@ function dayOffRow(app, d) {
     h('span', { class: 'off-name' }, h('b', {}, dayOffName(d)), h('span', {}, dates, d.source === 'team' && `, ${t('fromTeam')}`)),
   ];
   if (d.removed) {
-    return h('li', { class: 'off off-removed' }, inside, h('span', { class: 'off-side' }, t('notTaken')), button(t('putBack'), () => app.changeHoliday(d, undefined), { id: `back-${id}` }));
+    return h('li', { class: 'off off-removed' }, inside, h('span', { class: 'off-side' }, t('notTaken', { year: d.year })), button(t('putBack'), () => app.changeHoliday(d, undefined), { id: `back-${id}` }));
   }
   if (worked.length && isShared(d)) {
     const takeIt = () => app.change(t('offBack', { name: dayOffName(d) }), (s) => { for (const day of worked) delete s.marks[day]; });
@@ -319,8 +319,11 @@ export function daysOffView(app) {
   const { state, team, now } = app;
   const today = dayOf(now);
   const thisYear = yearOf(today);
-  // Marked day by day as something else, so those days have rows of their own.
-  const replaced = (d) => isShared(d) && !d.removed && eachDay(d.from, d.to).every((day) => (state.marks[day] ?? 'work') !== 'work');
+  // Marked day by day as something else, or as a holiday after skipping it, so those days have rows of their own.
+  const replaced = (d) => isShared(d) && eachDay(d.from, d.to).every((day) => {
+    const mark = state.marks[day] ?? 'work';
+    return d.removed ? mark === 'holiday' : mark !== 'work';
+  });
   const [first, last] = [makeDay(thisYear - 1, 1, 1), addDays(today, 365)];
   const outside = ownOutside(state, first, last);
   const all = [
@@ -331,7 +334,7 @@ export function daysOffView(app) {
   const coming = all.filter((d) => d.to >= today);
   // Vacation days count from January 1, so the person's own days off from before the start date are listed too. The
   // office's holidays from before it weren't theirs. Newest first, the way a history reads.
-  const earlier = all.filter((d) => d.to < today && !d.removed && (!isShared(d) || d.to >= state.startDate)).reverse();
+  const earlier = all.filter((d) => d.to < today && (!isShared(d) || d.to >= state.startDate)).reverse();
   // One that was just saved and is already over goes under Earlier, so that opens to show it.
   if (earlier.some((d) => isSaved(app, d)) && !coming.some((d) => isSaved(app, d))) app.showEarlier = true;
   // Someone who started counting this year may have taken days off before that, and not know they can be added.
