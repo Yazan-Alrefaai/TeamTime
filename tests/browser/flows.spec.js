@@ -853,6 +853,67 @@ describe('the rest', () => {
     assert.equal(await tt.text('#view-title'), title);
   });
 
+  test('the week and the month come back to today: with another page, a click on the same tab, and the next day', async () => {
+    await tt.open({ state: person() });
+    const shows = async (id, title) => {
+      assert.equal(await tt.text('#view-title'), title);
+      assert.equal(await tt.has('#step-now'), false, id);
+    };
+    await tt.click('#step-back');
+    await tt.toTab('month');
+    await tt.click('#step-on');
+    assert.equal(await tt.text('#view-title'), 'January 2027');
+    await tt.toTab('week');
+    await shows('week', 'December 13 – 19');
+    await tt.toTab('month');
+    await shows('month', 'December 2026');
+
+    await tt.click('#step-back');
+    await tt.click('#tab-month');
+    await shows('the same tab', 'December 2026');
+
+    // Someone who stays on the page keeps the week they chose, until the day is over.
+    await tt.toTab('week');
+    await tt.click('#step-back');
+    await tt.pass(60);
+    assert.equal(await tt.text('#view-title'), 'December 6 – 12');
+    await tt.pass(24 * 60);
+    await shows('the next day', 'December 13 – 19');
+  });
+
+  test('without planned hours, the week and the month only show the hours', async () => {
+    const plans = [{ from: '2026-12-13', minutes: Array(7).fill(0) }];
+    await tt.open({ state: person({ plans }), tab: 'month' });
+    const page = () => tt.text('main');
+    assert.match(await page(), /Worked 30h 10m/);
+    assert.doesNotMatch(await page(), /plan\b|of 0|Still to work|Free hours/);
+    await tt.toTab('week');
+    assert.match(await tt.text('.total'), /30h 10m/);
+    assert.doesNotMatch(await tt.text('.total'), /plan\b|of 0/);
+
+    // A month from before the start has no plan either.
+    await tt.open({ state: person(), tab: 'month' });
+    assert.match(await page(), /Still to work .* Free hours left/);
+    await tt.click('#step-back');
+    assert.doesNotMatch(await page(), /plan\b|of 0|Free hours/);
+  });
+
+  test('hours worked in a week that is all days off are still ahead of the plan', async () => {
+    const daysOff = [{ id: 'a', name: 'Trip', kind: 'vacation', from: '2026-12-13', to: '2026-12-19', yearly: false }];
+    await tt.open({ state: person({ daysOff }) });
+    assert.match(await tt.text('.total'), /30h 10m ahead of plan/);
+  });
+
+  test('more hours than fit in the days left get a hint about days off, not a number of hours a day', async () => {
+    const left = async () => (await tt.text('.stats .stat:nth-child(2)'));
+    await tt.open({ state: person(), tab: 'month' });
+    assert.match(await left(), /workdays left, about \d+h/);
+    await tt.open({ state: person(), tab: 'month', day: '2026-12-28' });
+    assert.match(await left(), /^Still to work 89h 50m 4 workdays left/);
+    assert.doesNotMatch(await left(), /a day$|about/);
+    assert.match(await left(), /day off/);
+  });
+
   test('a change in another window shows here at once', async () => {
     await tt.open({ state: person() });
     await tt.run(() => {

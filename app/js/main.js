@@ -57,6 +57,7 @@ function run(storage) {
   let tabs;
   let draft = null;
   let shownMinute = 0;
+  let shownDay = null;
   let lastToggle = 0;
   let snoozed = false;
   let nextPart = null;
@@ -385,8 +386,15 @@ function run(storage) {
     applyLanguage(store.state.lang ?? deviceLanguage());
     clock = createClock(app);
     view = h('main', { class: 'view' });
-    tabs = h('nav', { class: 'tabs' }, Object.keys(VIEWS).map((id) => h('a', { href: `#${id}`, id: `tab-${id}` }, icon(id), h('span', { 'data-label': t(id) }, t(id)))));
+    tabs = h('nav', { class: 'tabs' }, Object.keys(VIEWS).map((id) => h('a', { href: `#${id}`, id: `tab-${id}`, onclick: () => comeBack(id) }, icon(id), h('span', { 'data-label': t(id) }, t(id)))));
     root.replaceChildren(clock.el, tabs, view);
+    render();
+  }
+
+  /** The tab of the page that is already open changes no address, so its click comes here. */
+  function comeBack(tab) {
+    if (tab !== app.tab || !(app.weekDay || app.monthDay)) return;
+    followToday();
     render();
   }
 
@@ -445,6 +453,12 @@ function run(storage) {
     else showChanges();
   });
 
+  /** The week and the month a person went to with the arrows are only for as long as they stay there. */
+  function followToday() {
+    app.weekDay = null;
+    app.monthDay = null;
+  }
+
   function showTab() {
     if (location.hash.startsWith('#rules=')) {
       openLink(location.hash);
@@ -452,6 +466,7 @@ function run(storage) {
     }
     const tab = location.hash.slice(1);
     app.tab = VIEWS[tab] ? tab : 'week';
+    followToday();
     render();
     const part = nextPart && document.getElementById(nextPart);
     nextPart = null;
@@ -477,6 +492,9 @@ function run(storage) {
       return;
     }
     shownMinute = minute;
+    const today = dayOf(app.now);
+    if (today !== shownDay) followToday();
+    shownDay = today;
     showChanges();
     const { active, plans } = store.state;
     // The dialog reads when the app was last open, so that is only updated after it.

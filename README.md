@@ -57,7 +57,7 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 ## Using TeamTime
 
 - **Start work / Stop work** is the big button. You can close TeamTime while you work: the clock keeps counting.
-- **Week** shows each day's hours next to its plan. **Month** shows what you've worked, what's still to work and about how much that is a day, your free hours, and a calendar with a total for each week.
+- **Week** shows each day's hours next to its plan. **Month** shows what you've worked, what's still to work and about how much that is a day, your free hours, and a calendar with a total for each week. The arrows go to other weeks and months, and choosing the page again brings you back to today.
 - **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick). For today, click **Edit today's hours** under the big button.
 - **Forgot to start?** Press **Start work**, click **Edit today's hours** and change the start time to when you arrived. If you've already left, use **Add hours** there instead.
 - **Forgot a whole day?** Click it. Once TeamTime knows your hours from three days, it offers your usual start and that day's planned hours, for example **Use 9:00 AM – 5:00 PM, your usual hours**.
@@ -224,6 +224,8 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 **أيقونة على سطح المكتب في ويندوز:** ابحث عن TeamTime في قائمة «ابدأ» ضمن كل التطبيقات، واسحبه إلى سطح المكتب.
 
 **نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العدّاد عنده. وإذا نسيت يومًا كاملًا، فاختره من صفحة «الأسبوع» أو «الشهر»، وسيقترح عليك TeamTime ساعاتك المعتادة بعد أن يعرفها من ثلاثة أيام.
+
+**أسابيع وأشهر أخرى:** تنقلك الأسهم في صفحتي «الأسبوع» و«الشهر» إلى أسبوع أو شهر آخر، واختيار الصفحة من جديد يعيدك إلى اليوم.
 
 **أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك.
 
