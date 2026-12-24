@@ -23,7 +23,13 @@ const TYPES = {
 export function fileServer(folder, base = '/', change = (name, body) => body) {
   const root = resolve(folder);
   return createServer(async (request, response) => {
-    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    let path;
+    try {
+      path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    } catch {
+      response.writeHead(400, { 'content-type': 'text/plain' }).end('Bad address');
+      return;
+    }
     const wanted = path.startsWith(base) ? path.slice(base.length) : null;
     const name = wanted === '' || wanted?.endsWith('/') ? `${wanted}index.html` : wanted;
     const file = resolve(root, name ?? 'not-found');
