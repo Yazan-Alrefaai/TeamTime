@@ -673,6 +673,28 @@ describe('days off', () => {
     assert.equal(await lastDay(), '2026-12-05');
   });
 
+  const valueOf = (id) => tt.run((where) => document.getElementById(where).value, id);
+  const eid = `[id="off-${encodeURIComponent('eid-al-fitr@1448')}"]`;
+
+  test('moving the first day of a holiday moves all of it', async () => {
+    await tt.open({ state: person({ festivals: { 'eid-al-fitr': 3 } }), tab: 'daysOff' });
+    await tt.click(eid);
+    assert.deepEqual([await valueOf('off-from'), await valueOf('off-to')], ['2027-03-09', '2027-03-11']);
+    await tt.fill('#off-from', '2027-03-10');
+    assert.equal(await valueOf('off-to'), '2027-03-12');
+    await tt.fill('#off-from', '2027-03-08');
+    assert.equal(await valueOf('off-to'), '2027-03-10');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).changes, { 'eid-al-fitr@1448': { from: '2027-03-08', to: '2027-03-10' } });
+
+    // Someone who chose the last day themselves keeps it.
+    await tt.click(eid);
+    await tt.fill('#off-to', '2027-03-12');
+    await tt.fill('#off-from', '2027-03-09');
+    assert.equal(await valueOf('off-to'), '2027-03-12');
+  });
+
   test('someone who started counting this year is told that earlier days off can be added too', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     assert.ok(await tt.has('#earlier-note'));
@@ -706,6 +728,21 @@ describe('days off', () => {
     await tt.submit();
     assert.deepEqual(await problems(), ['The last day must be on or after the first day.']);
     assert.equal((await tt.saved()).daysOff.length, 1);
+  });
+
+  test('a missing date is named', async () => {
+    await tt.open({ state: person(), tab: 'daysOff' });
+    await tt.click('#add-off');
+    const focused = () => tt.run(() => document.activeElement.id);
+    await tt.fill('#off-to', '');
+    await tt.submit();
+    assert.deepEqual([await problems(), await focused()], [['Choose a last day.'], 'off-to']);
+    await tt.fill('#off-to', '2026-12-22');
+    await tt.fill('#off-from', '');
+    await tt.submit();
+    assert.deepEqual([await problems(), await focused()], [['Choose a first day.'], 'off-from']);
+    assert.equal(await valueOf('off-to'), '2026-12-22');
+    assert.deepEqual((await tt.saved()).daysOff, []);
   });
 
   test('a holiday can be moved for a year, skipped and put back', async () => {

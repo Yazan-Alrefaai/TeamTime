@@ -1,6 +1,6 @@
 // Dialogs for correcting a day, adding days off and closing a forgotten clock.
 
-import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
+import { addDays, dayOf, daysBetween, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
 import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
@@ -183,16 +183,23 @@ export function openDayOff(app, entry) {
   const name = h('input', { type: 'text', id: 'off-name', value: saved?.name ?? '', maxlength: 80, placeholder: t('namePlaceholder') });
   const yearly = h('input', { type: 'checkbox', id: 'off-yearly', checked: saved?.yearly });
   const error = h('p', { class: 'error', role: 'alert' });
-  // While adding, the last day follows the first until the person chooses one. It never ends before the first.
-  let lastChosen = Boolean(entry);
-  first.addEventListener('change', () => { if (!lastChosen || first.value > last.value) last.value = first.value; });
+  const chosen = () => ({ from: fullYear(first.value), to: fullYear(last.value) });
+  // The last day follows the first, so a holiday that moves keeps its length, until the person chooses a last day.
+  // It never ends before the first.
+  const length = daysBetween(first.value, last.value);
+  let lastChosen = false;
+  first.addEventListener('change', () => {
+    const { from, to } = chosen();
+    if (isDay(from) && (!lastChosen || from > to)) last.value = addDays(from, lastChosen ? 0 : length);
+  });
   last.addEventListener('change', () => { lastChosen = true; });
 
   function submit() {
-    const dates = { from: fullYear(first.value), to: fullYear(last.value) };
-    if (!isDay(dates.from) || !isDay(dates.to) || dates.to < dates.from) {
-      error.textContent = t('badDates');
-      last.focus();
+    const dates = chosen();
+    const problem = (!isDay(dates.from) && 'noFirstDay') || (!isDay(dates.to) && 'noLastDay') || (dates.to < dates.from && 'badDates');
+    if (problem) {
+      error.textContent = t(problem);
+      (problem === 'noFirstDay' ? first : last).focus();
       return false;
     }
     if (shared) return app.changeHoliday(entry, dates);

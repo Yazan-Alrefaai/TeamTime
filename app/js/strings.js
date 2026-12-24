@@ -178,6 +178,8 @@ export const STRINGS = {
     notWorkday: 'Not a workday',
     holidaysFilled: 'Your office’s holidays are filled in for you.',
     holidaysChoose: 'Choose them in Settings',
+    noFirstDay: 'Choose a first day.',
+    noLastDay: 'Choose a last day.',
     badDates: 'The last day must be on or after the first day.',
 
     nameAndLanguage: 'Name and language',
@@ -440,6 +442,8 @@ export const STRINGS = {
     notWorkday: 'ليس يوم دوام',
     holidaysFilled: 'أُضيفت عطل مكتبك تلقائيًا.',
     holidaysChoose: 'اخترها من الإعدادات',
+    noFirstDay: 'اختر أول يوم.',
+    noLastDay: 'اختر آخر يوم.',
     badDates: 'يجب ألا يسبق آخرُ يوم أولَ يوم.',
 
     nameAndLanguage: 'الاسم واللغة',
