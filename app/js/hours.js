@@ -1,21 +1,45 @@
 // Hours worked, hours planned, and how they compare. Everything is in whole minutes.
 
-import { addDays, dayOf, daysBetween, eachDay, makeDay, minuteOf, msAt, weekday } from './dates.js';
+import {
+  addDays, dayOf, daysBetween, eachDay, makeDay, minuteOf, monthRange, msAt, weekday, yearOf,
+} from './dates.js';
 import { daysOffByDay } from './daysoff.js';
 
 export const DAY_MINUTES = 1440;
 /** When TeamTime was last open longer ago than this, in milliseconds, it was closed or asleep in between. */
 export const GAP = 15 * 60_000;
 
+/** The plan in force on a day: its minutes for each weekday, from Sunday. */
+export const weekPlanOn = (plans, day) => (plans.findLast((p) => p.from <= day) ?? plans[0]).minutes;
+
 /** Planned minutes for a day, from the plan that was in force then. */
-export function planOn(plans, day) {
-  const plan = plans.findLast((p) => p.from <= day) ?? plans[0];
-  return plan.minutes[weekday(day)];
+export const planOn = (plans, day) => weekPlanOn(plans, day)[weekday(day)];
+
+/**
+ * Use a new plan from one day on. Earlier days keep the plan they were worked under. Plans that began after that day
+ * are replaced, but ones that are still to come stay.
+ */
+export function changePlan(plans, from, minutes, today = from) {
+  const known = from > today ? from : today;
+  return [...plans.filter((p) => p.from < from), { from, minutes }, ...plans.filter((p) => p.from > known)];
 }
 
-/** Use a new plan from one day on. Earlier days keep the plan they were worked under. */
-export function changePlan(plans, from, minutes) {
-  return [...plans.filter((p) => p.from < from), { from, minutes }];
+// Vacation days and free hours: `state` has the numbers in force now. When one changes, `state.earlier` keeps what it was
+// before this year or month, as { before, value }, oldest first.
+
+/** The `vacationDays` or `freeMinutes` (`what`) that were, or are, in force on a day. */
+export const allowanceOn = (state, what, day) => (state.earlier?.[what]?.find((e) => day < e.before)?.value ?? state[what]);
+
+/** Change the vacation days from this year on, or the free hours from this month on. Earlier ones keep what they had. */
+export function changeAllowance(state, what, value, today) {
+  const old = state[what];
+  if (value === old) return;
+  const before = what === 'vacationDays' ? makeDay(yearOf(today), 1, 1) : monthRange(today).from;
+  const known = state.earlier?.[what] ?? [];
+  if (old !== undefined && !known.some((e) => e.before >= before)) {
+    state.earlier = { ...state.earlier, [what]: [...known, { before, value: old }] };
+  }
+  state[what] = value;
 }
 
 /** The part of a day's plan that is left to work with this day off, or with none. Half a day off leaves half. */

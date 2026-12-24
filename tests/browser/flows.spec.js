@@ -1357,6 +1357,9 @@ describe('days off', () => {
     };
     assert.match(await card('2026-12-31'), /7 of 10 days 3 taken, 0 coming up The days left aren’t added to 2027, which starts again with 10 days\.$/);
     assert.match(await card('2027-01-01'), /in 2027 10 of 10 days 0 taken, 0 coming up 2026: 3 of 10 days taken$/);
+    // Last year keeps the days it had, also when there are more this year.
+    const more = person({ daysOff: [trip], vacationDays: 12, earlier: { vacationDays: [{ before: '2027-01-01', value: 10 }] } });
+    assert.match(await card('2027-01-01', more), /in 2027 12 of 12 days 0 taken, 0 coming up 2026: 3 of 10 days taken$/);
     assert.match(await card('2027-03-01'), /0 coming up$/);
     assert.match(await card('2027-09-30'), /0 coming up$/);
     // Nothing to say about a year before the person had TeamTime, nor about days that are all used.
@@ -1431,12 +1434,139 @@ describe('days off', () => {
 });
 
 describe('settings', () => {
-  test('a new plan starts this week, and earlier weeks keep theirs', async () => {
-    const state = person({ plans: [{ from: '2026-11-29', minutes: [330, 510, 480, 480, 600, 0, 0] }] });
-    await tt.open({ state, tab: 'settings' });
+  const WEEK = person().plans[0].minutes;
+
+  test('a new plan starts today, and the days already worked this week keep theirs', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.fill('#plan-0', 480);
     await tt.fill('#plan-4', 480);
     const saved = await tt.saved();
-    assert.deepEqual(saved.plans, [...state.plans, { from: '2026-12-13', minutes: [330, 510, 480, 480, 480, 0, 0] }]);
+    assert.deepEqual(saved.plans, [...person().plans, { from: TODAY, minutes: [480, 510, 480, 480, 480, 0, 0] }]);
+    await tt.toTab('week');
+    assert.equal(await tt.text('#day-2026-12-13 .row-hours'), '5h 30m of 5h 30m');
+    assert.match(await tt.text('.total'), /10m ahead of plan/);
+  });
+
+  test('new hours can start on a day that has passed, with one Undo', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    const before = await tt.saved();
+    await tt.click('#plan-other-day');
+    await tt.fill('#new-plan-from', TUESDAY);
+    for (const day of [2, 3, 4]) await tt.fill(`#new-plan-${day}`, 240);
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).plans, [...before.plans, { from: TUESDAY, minutes: [330, 510, 240, 240, 240, 0, 0] }]);
+    assert.equal(await tt.run(() => document.getElementById('plan-4').value), '240', 'the page shows the hours of today');
+    await undo();
+    assert.deepEqual(await tt.saved(), before);
+    assert.equal(await tt.run(() => document.getElementById('plan-4').value), '600', 'the page goes back too');
+  });
+
+  test('hours for a later day are listed, stay when today’s change, and can be moved and removed', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.click('#plan-other-day');
+    await tt.fill('#new-plan-from', '2027-01-03');
+    await tt.fill('#new-plan-0', 480);
+    await tt.submit();
+    await tt.noDialog();
+    const later = { from: '2027-01-03', minutes: [480, ...WEEK.slice(1)] };
+    assert.deepEqual((await tt.saved()).plans, [...person().plans, later]);
+    assert.equal(await tt.run(() => document.getElementById('plan-0').value), '330');
+    assert.match(await tt.text('[id="plan-from-2027-01-03"]'), /January 3, 2027.*42h 30m/);
+
+    await tt.fill('#plan-1', 480);
+    const today = { from: TODAY, minutes: [330, 480, ...WEEK.slice(2)] };
+    assert.deepEqual((await tt.saved()).plans, [...person().plans, today, later]);
+
+    await tt.click('[id="plan-from-2027-01-03"]');
+    await tt.fill('#new-plan-from', '2027-01-10');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).plans, [...person().plans, today, { ...later, from: '2027-01-10' }]);
+
+    await tt.click('[id="plan-from-2027-01-10"]');
+    await tt.click('dialog .btn-danger-quiet');
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).plans, [...person().plans, today]);
+    assert.equal(await tt.has('[id^="plan-from-"]'), false);
+  });
+
+  test('new hours need a day to start on', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.click('#plan-other-day');
+    await tt.fill('#new-plan-from', '');
+    await tt.submit();
+    assert.deepEqual(await problems(), ['Choose the day the new hours start.']);
+    assert.deepEqual((await tt.saved()).plans, person().plans);
+  });
+
+  test('Settings left open past midnight shows the plan that has begun', async () => {
+    const plans = [...person().plans, { from: '2026-12-18', minutes: Array(7).fill(240) }];
+    await tt.open({ state: person({ plans }), tab: 'settings', time: '23:50' });
+    assert.equal(await tt.run(() => document.getElementById('plan-0').value), '330');
+    await tt.pass(20);
+    assert.equal(await tt.run(() => document.getElementById('plan-0').value), '240');
+  });
+
+  test('changed free hours leave the months before as they were', async () => {
+    const plans = [{ from: '2026-11-29', minutes: [330, 510, 480, 480, 600, 0, 0] }];
+    const state = person({ startDate: '2026-11-30', plans, days: { '2026-11-30': [{ in: 540, out: 840 }] } });
+    await tt.open({ state, tab: 'settings' });
+    await tt.fill('#free-hours', 0);
+    assert.equal((await tt.saved()).freeMinutes, 0);
+    await tt.toTab('month');
+    assert.doesNotMatch(await tt.text('.stats'), /free hours/i);
+    await tt.click('#step-back');
+    assert.match(await tt.text('.stats'), /Plan met, 3h 30m of 4h free hours used/);
+  });
+
+  test('a festival of more than ten days keeps its length, also when ticked again', async () => {
+    await tt.open({ state: person({ festivals: { 'eid-al-adha': 12 } }), tab: 'settings' });
+    assert.equal(await tt.run(() => document.getElementById('days-eid-al-adha').selectedOptions[0].textContent), '12 days');
+    await tt.click('#festival-eid-al-adha');
+    assert.deepEqual((await tt.saved()).festivals, {});
+    await tt.click('#festival-eid-al-adha');
+    assert.deepEqual((await tt.saved()).festivals, { 'eid-al-adha': 12 });
+  });
+
+  test('a day that can’t be counted from is explained beside the field', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    const error = () => tt.text('#start-date-error');
+    for (const day of ['2027-01-15', '']) {
+      await tt.fill('#start-date', day);
+      assert.equal(await error(), 'Choose today or an earlier day. You’re still counting since December 13.', day);
+      assert.equal(await tt.run(() => document.getElementById('start-date').getAttribute('aria-invalid')), 'true');
+      assert.equal((await tt.saved()).startDate, '2026-12-13');
+      await tt.fill('#start-date', '2026-12-13');
+      assert.equal(await error(), '');
+    }
+    await tt.fill('#start-date', '2026-01-05');
+    assert.equal((await tt.saved()).startDate, '2026-01-05');
+    assert.equal(await tt.run(() => document.getElementById('start-date').hasAttribute('aria-invalid')), false);
+  });
+
+  test('after erasing everything, a new start opens the week', async () => {
+    await tt.open({ state: person() });
+    await tt.click('#step-back');
+    await tt.toTab('settings');
+    await tt.click('#erase');
+    await tt.submit();
+    await tt.until(() => document.getElementById('app').dataset.tab === 'setup');
+    assert.equal(await tt.run(() => location.hash), '');
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab !== 'setup');
+    assert.equal(await tt.run(() => document.getElementById('app').dataset.tab), 'week');
+    assert.equal(await tt.text('#view-title'), 'December 13 – 19');
+  });
+
+  test('a backup can be saved from the question about erasing', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.click('#erase');
+    await tt.click('dialog footer button:first-child');
+    await tt.until(() => globalThis.test.files.length === 1);
+    assert.equal(await tt.run(() => globalThis.test.files[0].name), `TeamTime-backup-${TODAY}.json`);
+    await tt.noDialog();
+    assert.ok((await tt.saved()).lastBackup, 'nothing is erased');
   });
 
   test('switching to Arabic turns the page around, and back', async () => {
@@ -1516,6 +1646,43 @@ describe('sharing rules', () => {
     assert.equal(saved.vacationDays, 15);
   });
 
+  test('the link has the rules as they are now, also after changing them on the same page', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.fill('#plan-0', 480);
+    await tt.fill('#vacation-days', 15);
+    await tt.fill('#free-hours', 0);
+    await tt.click('#festival-eid-al-fitr');
+    const read = (address) => JSON.parse(Buffer.from(address.split('#rules=')[1], 'base64url').toString());
+    const shown = read(await tt.run(() => document.getElementById('share-link').value));
+    await tt.click('#copy-link');
+    for (const rules of [shown, read(await tt.run(() => globalThis.test.copied))]) {
+      assert.deepEqual([rules.hoursPerDay.sunday, rules.vacationDaysPerYear, rules.freeHoursPerMonth, rules.festivals['eid-al-fitr']], [8, 15, 0, 3]);
+    }
+  });
+
+  test('the page says which holidays go along, and a very long one arrives whole', async () => {
+    const holiday = (id, name, from, to) => ({ id, name, kind: 'holiday', from, to, yearly: false });
+    const daysOff = [
+      holiday('a', 'Summer closing', '2027-07-01', '2027-08-04'),
+      holiday('b', 'Office move', '2027-02-01', '2027-02-01'),
+      { ...holiday('c', 'Private trip', '2027-03-01', '2027-03-02'), kind: 'vacation' },
+    ];
+    await tt.open({ state: person({ daysOff }), tab: 'settings' });
+    assert.match(await tt.text('#share-holidays'), /Summer closing and Office move\.$/);
+    await tt.click('#copy-link');
+    const copied = await tt.run(() => globalThis.test.copied);
+
+    await tt.open({ tab: copied.slice(copied.indexOf('#')) });
+    assert.match(await tt.text('#from-link'), /: Summer closing and Office move\.$/);
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    const summer = (await tt.saved()).daysOff.filter((d) => d.name === 'Summer closing').map((d) => [d.from, d.to]);
+    assert.deepEqual([summer[0][0], summer.at(-1)[1]], ['2027-07-01', '2027-08-04']);
+
+    await tt.open({ state: person(), tab: 'settings' });
+    assert.equal(await tt.has('#share-holidays'), false);
+  });
+
   test('a broken link says so and changes nothing', async () => {
     await tt.open({ state: person(), tab: '#rules=broken' });
     await tt.until(() => document.getElementById('toast').innerText !== '');
@@ -1553,6 +1720,37 @@ describe('the rest', () => {
     assert.notEqual(await tt.text('#view-title'), title);
     await tt.click('#step-now');
     assert.equal(await tt.text('#view-title'), title);
+  });
+
+  test('Settings shows what another window changed, and keeps half-typed text', async () => {
+    const changeThere = () => tt.run(() => {
+      const state = JSON.parse(localStorage.getItem('teamtime:data'));
+      Object.assign(state, { name: 'Changed elsewhere', vacationDays: 20, startDate: '2026-12-01', festivals: {} });
+      state.plans.at(-1).minutes = Array(7).fill(480);
+      localStorage.setItem('teamtime:data', JSON.stringify(state));
+      dispatchEvent(new StorageEvent('storage', { key: 'teamtime:data' }));
+    });
+    const shown = () => tt.run(() => ['name', 'vacation-days', 'plan-0', 'start-date'].map((id) => document.getElementById(id).value));
+
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.run(() => document.getElementById('vacation-days').focus());
+    await changeThere();
+    assert.deepEqual(await shown(), ['Changed elsewhere', '20', '480', '2026-12-01']);
+    assert.equal(await tt.run(() => document.activeElement.id), 'vacation-days');
+
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.run(() => { document.getElementById('name').focus(); });
+    await tt.browser.type('Lin');
+    await changeThere();
+    await tt.browser.type('a');
+    assert.deepEqual(await shown(), ['LinaSami', '20', '480', '2026-12-01']);
+    assert.equal(await tt.run(() => document.getElementById('festival-christmas').checked), false);
+    const parts = await tt.run(() => [...document.querySelectorAll('.settings .group h3')].map((el) => el.textContent));
+    assert.equal(new Set(parts).size, parts.length, 'every part is there once');
+    // The other window's hours stay when only one day is changed here.
+    await tt.fill('#plan-1', 240);
+    const saved = await tt.saved();
+    assert.deepEqual([saved.name, saved.plans.at(-1).minutes], ['LinaSami', [480, 240, 480, 480, 480, 480, 480]]);
   });
 
   test('a change in another window shows here at once', async () => {

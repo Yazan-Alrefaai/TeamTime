@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { planOn } from '../app/js/hours.js';
+import { addDays } from '../app/js/dates.js';
+import { allowanceOn, planOn } from '../app/js/hours.js';
 import { applyRules, holidayEntries, readRules, rulesInLink, rulesLink, rulesOf, usesRules } from '../app/js/rules.js';
 import { cleanState, newState } from '../app/js/store.js';
 
@@ -51,6 +52,28 @@ test('a link carries the rules and nothing personal', () => {
 test('a holiday without a name gets one, so the link can still be read', () => {
   const state = { ...newState(TEAM, TODAY), daysOff: [off('2027-02-01', '2027-02-01', 'holiday', { name: '' })] };
   assert.equal(rulesInLink(hashOf(state)).team.holidays[0].name, 'Holiday');
+});
+
+test('a link the app makes can always be read, whatever holidays are in it', () => {
+  const daysOff = [
+    off('2027-07-01', '2027-08-04', 'holiday', { name: 'Summer closing' }),
+    off('2026-01-10', '2026-02-13', 'holiday', { name: 'Winter closing', yearly: true }),
+  ];
+  const state = { ...newState(TEAM, TODAY), daysOff };
+  const { team } = rulesInLink(hashOf(state));
+  // One holiday in a link is 30 days at most, so longer ones go in parts.
+  assert.deepEqual(team.holidays, [
+    { name: 'Summer closing', from: '2027-07-01', to: '2027-07-30' },
+    { name: 'Summer closing', from: '2027-07-31', to: '2027-08-04' },
+    { name: 'Winter closing', everyYear: '01-10', days: 30 },
+    { name: 'Winter closing', everyYear: '02-09', days: 5 },
+  ]);
+  assert.equal(usesRules(state, team, TODAY), true, 'the sender has all of it already');
+  const shorter = [off('2027-07-01', '2027-07-31', 'holiday')];
+  assert.deepEqual(holidayEntries(team, TODAY, shorter).map((d) => d.from), ['2027-07-31', '2027-01-10', '2027-02-09']);
+
+  const many = Array.from({ length: 101 }, (_, i) => off(addDays('2027-01-01', i), addDays('2027-01-01', i), 'holiday'));
+  assert.equal(rulesInLink(hashOf({ ...state, daysOff: many })).team.holidays.length, 100);
 });
 
 test('links without rules, and links whose rules can’t be read', () => {
@@ -104,6 +127,8 @@ test('using a link’s rules changes the rules from this week and keeps everythi
     { from: '2026-12-13', minutes: TEAM.minutes },
   ]);
   assert.deepEqual([state.vacationDays, state.freeMinutes, state.festivals], [10, 4 * H, TEAM.festivals]);
+  assert.equal(allowanceOn(state, 'freeMinutes', '2026-11-30'), 0, 'earlier months keep the free hours they had');
+  assert.equal(allowanceOn(state, 'vacationDays', '2025-12-31'), 20);
   assert.deepEqual(state.days, { '2026-12-07': [{ in: 480, out: 960 }] });
   assert.deepEqual(state.daysOff.map((d) => d.name), ['vacation 2026-08-03', 'Independence Day']);
   assert.equal(usesRules(state, team, TODAY), true);
@@ -124,6 +149,18 @@ test('a link with another week start leaves days already worked on their old pla
   assert.deepEqual(state.plans.map((p) => p.from), ['2026-11-29', '2026-12-13']);
   assert.equal(planOn(state.plans, '2026-12-11'), 0);
   assert.equal(planOn(state.plans, '2026-12-18'), 480);
+});
+
+test('a link’s planned hours start today, and hours planned for later stay out of it', () => {
+  const thursday = '2026-12-17';
+  const later = { from: '2027-01-01', minutes: Array(7).fill(4 * H) };
+  const state = cleanState(newState(TEAM, '2026-11-29'));
+  state.plans.push(later);
+  assert.equal(rulesOf(state, thursday).hoursPerDay.sunday, 10, 'the link has the hours in force now');
+  assert.equal(usesRules(state, TEAM, thursday), true);
+  applyRules(state, { ...TEAM, minutes: Array(7).fill(8 * H) }, thursday);
+  assert.deepEqual(state.plans.map((p) => p.from), ['2026-11-29', thursday, '2027-01-01']);
+  assert.equal(planOn(state.plans, '2026-12-13'), 10 * H, 'days already worked this week keep their plan');
 });
 
 test('a holiday from a link that is on right now still counts this year', () => {

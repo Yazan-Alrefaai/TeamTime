@@ -120,7 +120,17 @@ test('a new plan leaves earlier weeks as they were', () => {
   assert.equal(planOn(plans, addDays(SUN, -1)), 5 * H);
   assert.equal(planOn(plans, SUN), 8 * H);
   assert.equal(planOn(plans, '2025-06-01'), 10 * H, 'before the first plan, the first plan applies');
-  assert.equal(changePlan(plans, SUN, WEEK).length, 2, 'changing twice in a week replaces the change');
+  assert.equal(changePlan(plans, SUN, WEEK).length, 2, 'changing twice on a day replaces the change');
+});
+
+test('a change to the plan replaces what has begun since, and leaves what is still to come', () => {
+  const hours = (n) => Array(7).fill(n * H);
+  const plans = [{ from: '2026-11-01', minutes: hours(8) }, { from: day(2), minutes: hours(7) }, { from: '2027-01-01', minutes: hours(6) }];
+  const froms = (list) => list.map((p) => p.from);
+  assert.deepEqual(froms(changePlan(plans, day(4), hours(5), day(4))), ['2026-11-01', day(2), day(4), '2027-01-01']);
+  assert.deepEqual(froms(changePlan(plans, day(0), hours(5), day(4))), ['2026-11-01', day(0), '2027-01-01'], 'from a day in the past');
+  assert.deepEqual(froms(changePlan(plans, '2026-12-20', hours(5), day(4))), ['2026-11-01', day(2), '2026-12-20', '2027-01-01'], 'from a day ahead');
+  assert.deepEqual(changePlan(plans, '2027-01-01', hours(5), day(4)).at(-1), { from: '2027-01-01', minutes: hours(5) });
 });
 
 test('stopping the clock uses the times on the clock, to the minute', () => {

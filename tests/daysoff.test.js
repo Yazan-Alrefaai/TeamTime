@@ -165,6 +165,14 @@ test('the published team.json has no mistakes', () => {
   assert.ok(team.minutes.reduce((a, b) => a + b) > 0, 'app/team.json plans no hours');
 });
 
+test('a weekday left out of team.json has no planned hours', () => {
+  const { team, problems } = readTeam({ weekStartsOn: 'sunday', hoursPerDay: { sunday: 8, monday: 8, tuesday: 8, wednesday: 8, thursday: 8 } });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(team.minutes, [480, 480, 480, 480, 480, 0, 0]);
+  assert.deepEqual(readTeam({ hoursPerDay: { saturday: 6 } }).team.minutes, [0, 0, 0, 0, 0, 0, 360]);
+  assert.deepEqual(readTeam({}).team.minutes, [480, 480, 480, 480, 480, 0, 0], 'without any, the usual ones stay');
+});
+
 test('mistakes in team.json are reported and the rest still works', () => {
   const { team, problems } = readTeam({
     weekStartsOn: 'Sunday',

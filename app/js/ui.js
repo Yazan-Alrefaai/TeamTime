@@ -76,14 +76,15 @@ export const meter = (worked, target) => h(
   h('span', { vars: { '--fill': target ? Math.min(1, worked / target) : Number(worked > 0) } }),
 );
 
-/** A label, its control and an optional note. */
-export function field(label, control, note) {
+/** A label, its control, an optional note, and an optional place for an error. */
+export function field(label, control, note, error) {
   if (note) control.setAttribute('aria-describedby', `${control.id}-note`);
   return h(
     'div',
     { class: 'field' },
     h('label', { for: control.id }, label),
     control,
+    error,
     note && h('p', { class: 'note', id: `${control.id}-note` }, note),
   );
 }

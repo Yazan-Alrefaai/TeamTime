@@ -2,11 +2,12 @@
 
 import { addDays, dayOf, daysBetween, eachDay, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay, everyYearFrom, listDaysOff } from './daysoff.js';
+import { planEditor } from './editors.js';
 import {
-  clockProblem, DAY_MINUTES, elapsed, entryProblems, GAP, isVeryLong, likelyEnd, planBeside, planOn, startsLastNight, toEntry,
-  usualStart,
+  changePlan, clockProblem, DAY_MINUTES, elapsed, entryProblems, GAP, isVeryLong, likelyEnd, planBeside, planOn, startsLastNight,
+  toEntry, usualStart, weekPlanOn,
 } from './hours.js';
-import { applyRules, holidayEntries, usesRules } from './rules.js';
+import { applyRules, holidayEntries, holidayNames, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
 import { button, choice, field, h, icon, openDialog, toast } from './ui.js';
 import {
@@ -438,6 +439,47 @@ export function openForgotten(app, { oncancel }) {
   });
 }
 
+/** Planned hours from a day that has passed or one ahead. `plan` is one still to come that the person changes, or null. */
+export function openPlan(app, plan) {
+  const { state } = app;
+  const today = dayOf(Date.now());
+  let minutes = plan?.minutes ?? weekPlanOn(state.plans, today);
+  // Settings itself changes the hours from today, so this starts with tomorrow.
+  const from = h('input', { type: 'date', id: 'new-plan-from', value: plan?.from ?? addDays(today, 1), required: true });
+  const error = h('p', { class: 'error', role: 'alert' });
+  const dayName = (day) => dateRange(day, day, yearOf(today));
+  const without = (plans) => plans.filter((p) => p.from !== plan?.from);
+  // Settings doesn't redraw on its own while it's open, and it has to show the new hours.
+  const change = (message, how) => {
+    const ok = app.change(message, (s) => { s.plans = how(without(s.plans)); });
+    if (ok) app.go({});
+    return ok;
+  };
+  openDialog({
+    title: t(plan ? 'laterPlan' : 'newPlan'),
+    body: [
+      field(t('planStarts'), from, t('newPlanNote')),
+      error,
+      h('div', { class: 'group' }, planEditor(h('h3', {}, t('setupHours')), minutes, state.weekStart, (next) => { minutes = next; }, 'new-plan')),
+    ],
+    submitLabel: t('save'),
+    submit() {
+      const day = fullYear(from.value);
+      if (!isDay(day)) {
+        error.textContent = t('noPlanDay');
+        from.focus();
+        return false;
+      }
+      return change(t('planSaved', { day: dayName(day) }), (plans) => changePlan(plans, day, [...minutes], today));
+    },
+    secondary: plan && {
+      label: t('remove'),
+      cls: 'btn-danger-quiet',
+      run: () => change(t('planRemoved', { day: dayName(plan.from) }), (plans) => plans),
+    },
+  });
+}
+
 /** Ask before using the rules from a link someone shared. */
 export function openRules(app, team) {
   const today = dayOf(Date.now());
@@ -462,7 +504,7 @@ export function openRules(app, team) {
         row(t('vacationPerYear'), team.vacationDays ? countDays(team.vacationDays) : t('notCounted')),
         row(t('freePerMonth'), team.freeMinutes ? duration(team.freeMinutes) : t('noFreeHours')),
         row(t('officeHolidays'), festivals.length ? listOf(festivals) : t('none')),
-        added.length > 0 && row(t('rulesHolidays'), listOf(added.map((d) => d.name))),
+        added.length > 0 && row(t('rulesHolidays'), listOf(holidayNames(added))),
       ),
       h('p', { class: 'note' }, t('rulesNote')),
     ],

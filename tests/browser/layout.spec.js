@@ -33,7 +33,7 @@ function extreme(lang) {
     lang,
     name: long.replaceAll(' ', ''),
     startDate: '2026-12-01',
-    plans: [{ from: '2026-11-29', minutes: Array(7).fill(765) }],
+    plans: [{ from: '2026-11-29', minutes: Array(7).fill(765) }, { from: '2027-01-03', minutes: Array(7).fill(765) }],
     days,
     marks: { '2026-12-09': 'sick', '2026-12-18': 'sick' },
     halfDays: ['2026-12-18'],
@@ -149,6 +149,7 @@ for (const [lang, language] of [['en', 'English'], ['ar', 'Arabic']]) {
     const unrecorded = day({ days: { ...person().days } });
     delete unrecorded.days['2026-12-15'];
     for (const past of ['2026-12-07', '2026-12-08', '2026-12-09']) unrecorded.days[past] = [{ in: 540, out: 1020 }];
+    const later = day({ plans: [...person().plans, { from: '2027-01-01', minutes: Array(7).fill(765) }] });
     const forgotten = day({ active: { day: '2026-12-16', in: 540 }, days: {} });
 
     for (const [name, state, tab, control] of [
@@ -160,6 +161,8 @@ for (const [lang, language] of [['en', 'English'], ['ar', 'Arabic']]) {
       ['a new day off', usual(lang), 'daysOff', '#add-off'],
       ['a day off with a long name', extreme(lang), 'daysOff', '[id="off-own%3Avacation"]'],
       ['a day off that repeats, on days with hours', day({ daysOff: [{ id: 'y', name: '', kind: 'holiday', from: '2025-12-14', to: '2025-12-20', yearly: true }], marks: { '2026-12-18': 'sick' } }), 'daysOff', '[id="off-own%3Ay%402026"]'],
+      ['planned hours from another day', usual(lang), 'settings', '#plan-other-day'],
+      ['planned hours for later', later, 'settings', '[id="plan-from-2027-01-01"]'],
       ['erasing everything', usual(lang), 'settings', '#erase'],
       ['a forgotten stop', forgotten, 'week', null],
       ['rules from a link', usual(lang), rulesLink(rulesOf(extreme(lang), TODAY), ''), null],

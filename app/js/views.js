@@ -4,12 +4,13 @@ import { addDays, dayOf, eachDay, fullYear, isDay, makeDay, monthRange, weekRang
 import { appliedDaysOff, listDaysOff, ownOutside } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import {
-  averageDay, changePlan, DAY_MINUTES, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, withFreeTime,
+  allowanceOn, averageDay, changeAllowance, changePlan, DAY_MINUTES, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed,
+  weekPlanOn, withFreeTime,
 } from './hours.js';
-import { rulesLink, rulesOf } from './rules.js';
+import { holidayNames, rulesLink, rulesOf } from './rules.js';
 import { button, choice, field, h, icon, meter, toast } from './ui.js';
 import {
-  countDays, countWorkdays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages,
+  countDays, countWorkdays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages, listOf,
   monthName, standing, t, timeOfDay, weekdayName, weekdayShort,
 } from './words.js';
 
@@ -212,7 +213,8 @@ export function monthView(app) {
   const { to } = weekRange(month.to, state.weekStart);
   const grid = daysIn(state, team, from, to, now);
   const days = grid.filter((d) => d.day >= month.from && d.day <= month.to);
-  const total = withFreeTime(sumUp(days, today), state.freeMinutes);
+  const freeMinutes = allowanceOn(state, 'freeMinutes', month.from);
+  const total = withFreeTime(sumUp(days, today), freeMinutes);
   const isOver = month.to < today;
   const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7));
   const off = appliedDaysOff(state, team, month.from, month.to);
@@ -233,7 +235,7 @@ export function monthView(app) {
         note: month.from <= today && (total.worked > 0 || total.target > 0) && standing(total, isOver && !days.some((d) => d.running)),
       }),
       monthAhead(days, today, isOver),
-      state.freeMinutes > 0 && freeHours(total, isOver),
+      freeMinutes > 0 && freeHours(total, isOver),
     ),
     h(
       'div',
@@ -303,11 +305,11 @@ function dayOffYears(app, list, thisYear) {
 function yearsTurn(state, team, today, left) {
   const year = yearOf(today);
   const month = Number(today.slice(5, 7));
-  const days = countDays(state.vacationDays);
-  if (month >= 10 && left > 0) return t('vacationEnds', { year: year + 1, days });
+  const allowed = (y) => allowanceOn(state, 'vacationDays', makeDay(y, 1, 1));
+  if (month >= 10 && left > 0) return t('vacationEnds', { year: year + 1, days: countDays(allowed(year + 1)) });
   if (month > 2) return null;
   const taken = vacationDaysUsed(state, team, year - 1);
-  return (taken > 0 || yearOf(state.startDate) < year) && t('vacationLast', { year: year - 1, taken, days });
+  return allowed(year - 1) > 0 && (taken > 0 || yearOf(state.startDate) < year) && t('vacationLast', { year: year - 1, taken, days: countDays(allowed(year - 1)) });
 }
 
 /** A year's vacation days, one block each: still free, coming up, and taken. */
@@ -379,6 +381,7 @@ export function daysOffView(app) {
 export function settingsView(app) {
   const { state } = app;
   const today = dayOf(app.now);
+  const later = state.plans.slice(1).filter((p) => p.from > today);
   return h(
     'section',
     { class: 'settings', 'aria-labelledby': 'view-title' },
@@ -386,10 +389,20 @@ export function settingsView(app) {
     h(
       'div',
       { class: 'group' },
-      planEditor(h('h3', {}, t('yourWeek')), state.plans.at(-1).minutes, state.weekStart, (minutes) => app.update((s) => {
-        s.plans = changePlan(s.plans, weekRange(today, s.weekStart).from, minutes);
+      planEditor(h('h3', {}, t('yourWeek')), weekPlanOn(state.plans, today), state.weekStart, (minutes) => app.update((s) => {
+        s.plans = changePlan(s.plans, dayOf(Date.now()), minutes);
       })),
       h('p', { class: 'note' }, t('planNote')),
+      h(
+        'div',
+        { class: 'buttons' },
+        later.map((p) => button(
+          t('planFrom', { day: dateRange(p.from, p.from, yearOf(today)), week: t('aWeek', { h: duration(p.minutes.reduce((a, b) => a + b)) }) }),
+          () => app.openPlan(p),
+          { iconName: 'pencil', id: `plan-from-${p.from}` },
+        )),
+        button(t('planOtherDay'), () => app.openPlan(null), { iconName: 'plus', id: 'plan-other-day' }),
+      ),
       h(
         'div',
         { class: 'fields' },
@@ -404,9 +417,15 @@ export function settingsView(app) {
           max: today,
           onchange: (e) => {
             const day = fullYear(e.target.value);
-            if (isDay(day) && day <= today) app.update((s) => { s.startDate = day; });
+            const ok = isDay(day) && day <= dayOf(Date.now());
+            if (ok) app.update((s) => { s.startDate = day; });
+            // The date stays as typed: a year typed after the day passes through dates that can't be used.
+            if (ok) e.target.removeAttribute('aria-invalid');
+            else e.target.setAttribute('aria-invalid', 'true');
+            const { startDate } = app.state;
+            document.getElementById('start-date-error').textContent = ok ? '' : t('badStartDate', { day: dateRange(startDate, startDate, yearOf(today)) });
           },
-        }), t('countNote')),
+        }), t('countNote'), h('p', { class: 'error', id: 'start-date-error', role: 'alert' })),
       ),
     ),
     h(
@@ -416,9 +435,10 @@ export function settingsView(app) {
       h(
         'div',
         { class: 'fields' },
-        vacationField(state.vacationDays, (days) => app.update((s) => { s.vacationDays = days; })),
-        freeTimeField(state.freeMinutes, (minutes) => app.update((s) => { s.freeMinutes = minutes; })),
+        vacationField(state.vacationDays, (days) => app.update((s) => changeAllowance(s, 'vacationDays', days, dayOf(Date.now())))),
+        freeTimeField(state.freeMinutes, (minutes) => app.update((s) => changeAllowance(s, 'freeMinutes', minutes, dayOf(Date.now())))),
       ),
+      h('p', { class: 'note' }, t('timeOffNote')),
     ),
     h(
       'div',
@@ -448,7 +468,7 @@ export function settingsView(app) {
       ),
     ),
     app.canRemind && remindersGroup(app),
-    shareGroup(state, today),
+    shareGroup(app),
     backupGroup(app, today),
     installPlace(app, () => installOffer(app)),
     h('p', { class: 'note version' }, t('version', { v: app.version })),
@@ -473,14 +493,17 @@ function remindersGroup(app) {
 }
 
 /** A link with the person's rules, to send to the people they work with. */
-function shareGroup(state, today) {
-  const link = rulesLink(rulesOf(state, today), `${location.origin}${location.pathname}`);
+function shareGroup(app) {
+  const rules = () => rulesOf(app.state, dayOf(Date.now()));
+  const link = () => rulesLink(rules(), `${location.origin}${location.pathname}`);
+  const holidays = holidayNames(rules().holidays);
   const input = h('input', {
-    type: 'text', id: 'share-link', value: link, readonly: true, dir: 'ltr', 'aria-label': t('shareLabel'), onfocus: (e) => e.target.select(),
+    type: 'text', id: 'share-link', value: link(), readonly: true, dir: 'ltr', 'aria-label': t('shareLabel'), onfocus: (e) => e.target.select(),
   });
+  app.showShareLink = () => { input.value = link(); };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(link());
       toast(t('linkCopied'));
     } catch {
       input.focus();
@@ -493,6 +516,7 @@ function shareGroup(state, today) {
     h('h3', {}, t('shareTitle')),
     h('p', {}, t('shareNote')),
     h('div', { class: 'share' }, input, button(t('copyLink'), copy, { cls: 'btn-main', id: 'copy-link', iconName: 'link' })),
+    holidays.length > 0 && h('p', { class: 'note', id: 'share-holidays' }, t('shareHolidays', { names: listOf(holidays) })),
     h('p', { class: 'note' }, t('shareSafe')),
   );
 }

@@ -86,9 +86,9 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 - Work that goes past midnight counts for the day you started. While the clock runs after midnight, the button to correct that day has its name, for example **Edit Wednesday's hours**.
 - Each weekday has planned hours, for example 10 hours on Sunday and 5 on Saturday. A day off removes that day's planned hours, so a week with a holiday needs fewer hours. Half a day off removes half of them.
 - **Ahead of plan** and **behind plan** compare your hours with the plan for the days that are over. Today only counts once you've worked more than today's plan, so you're never "behind" just because the day isn't over yet. The same goes for a night shift that is still running after midnight.
-- If you change your planned hours, the change starts at the beginning of this week. Earlier weeks keep the old plan.
-- **Vacation days:** a vacation uses one of your vacation days only on a day with planned hours, and half a day uses half of one. Holidays, sick days and days you don't work cost nothing. Vacation planned for later in the year counts as soon as you add it, so you always see what's left. Each calendar year starts again from the full number: from October the page reminds you of that, and in January and February it still shows how many you took last year. Vacation booked for next year is counted in a box of its own. If your company lets you carry days over, raise the number in **Settings** for that year.
-- **Free hours:** each month you can be short by your free hours, for example by leaving early, and still be on plan. They only cover being behind, so being ahead doesn't use them, and they don't carry over to the next month. They count for the whole month, so a week can show you behind while the month is on plan.
+- If you change your planned hours in **Settings**, the new hours start today. Days before keep the plan they were worked under. For a change that began earlier, or one that is still to come, such as Ramadan hours or a new contract, choose **Change from another day**. Changes still to come are listed there, and you can edit or remove them.
+- **Vacation days:** a vacation uses one of your vacation days only on a day with planned hours, and half a day uses half of one. Holidays, sick days and days you don't work cost nothing. Vacation planned for later in the year counts as soon as you add it, so you always see what's left. Each calendar year starts again from the full number: from October the page reminds you of that, and in January and February it still shows how many you took last year. Vacation booked for next year is counted in a box of its own. If your company lets you carry days over, raise the number in **Settings** and set it back the next January. A change counts for the whole year you make it in, and earlier years keep their number.
+- **Free hours:** each month you can be short by your free hours, for example by leaving early, and still be on plan. They only cover being behind, so being ahead doesn't use them, and they don't carry over to the next month. They count for the whole month, so a week can show you behind while the month is on plan. If you change them, earlier months keep the free hours they had.
 
 ## Your hours stay on your computer
 
@@ -112,8 +112,8 @@ Add your country's or company's own holidays, such as a national day, in **Days 
 
 One person sets up TeamTime with the company's rules, opens **Settings > Share your rules** and clicks **Copy link**. Then they send the link to the others, by email or in a chat.
 
-- **Someone new** who opens the link starts setup with the rules filled in: planned hours, the day the week starts, vacation days, free hours, festivals, and the holidays added in **Days off**. They can still change anything.
-- **Someone who already uses TeamTime** sees the rules first and chooses **Use these rules**. Their hours, vacations and sick days stay as they are, and the new planned hours start this week.
+- **Someone new** who opens the link starts setup with the rules filled in: planned hours, the day the week starts, vacation days, free hours, festivals, and the holidays added in **Days off**, which Settings lists under the link. They can still change anything.
+- **Someone who already uses TeamTime** sees the rules first and chooses **Use these rules**. Their hours, vacations and sick days stay as they are, and the new planned hours start today.
 - The link has no names, hours, vacations or sick days in it. The rules are in the part after `#`, which browsers never send to a server.
 - Open the link in the browser where you use TeamTime. Links from email and chats open in your default browser, so if TeamTime is in another one, copy the link there. With Safari on a Mac, links open in Safari rather than in the Dock app, so enter the rules by hand there.
 
@@ -160,7 +160,7 @@ Every change to the `main` branch is tested, then published the same way. Copies
 | Setting | What it does |
 |---|---|
 | `weekStartsOn` | The first day of the week: `"sunday"`, `"monday"`, and so on. |
-| `hoursPerDay` | The planned hours for each weekday, from 0 to 24, in steps of 0.25 (15 minutes). |
+| `hoursPerDay` | The planned hours for each weekday, from 0 to 24, in steps of 0.25 (15 minutes). List all seven: a day you leave out has no planned hours. |
 | `vacationDaysPerYear` | Vacation days each person gets a year, from 0 to 60. 0 means they aren't counted. |
 | `freeHoursPerMonth` | Hours each person can be short in a month and still be on plan, from 0 to 40, in steps of 0.25. 0 means none. |
 | `festivals` | The festivals your office takes off, and how many days each. Remove a line to work through that festival. |
@@ -233,10 +233,12 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف.
 
-**الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، حتى لو وقعت داخل إجازتك، وتعرض صفحة «العطل» ما أخذته وما هو قادم وما تبقى لك، ولها خانة للسنة القادمة إن حجزت فيها إجازة. ويبدأ العدّ من جديد كل سنة. وتجد العطل التي انتهت تحت «العطل السابقة»، ويعيد زر «إعادة» عطلة تخطّيتها حتى بعد مرور يومها. وإذا أضفت أيامًا فيها عطلة أو ساعات مسجّلة من قبل، نبّهك TeamTime قبل الحفظ. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي.
+**الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، حتى لو وقعت داخل إجازتك، وتعرض صفحة «العطل» ما أخذته وما هو قادم وما تبقى لك، ولها خانة للسنة القادمة إن حجزت فيها إجازة. ويبدأ العدّ من جديد كل سنة. وتجد العطل التي انتهت تحت «العطل السابقة»، ويعيد زر «إعادة» عطلة تخطّيتها حتى بعد مرور يومها. وإذا أضفت أيامًا فيها عطلة أو ساعات مسجّلة من قبل، نبّهك TeamTime قبل الحفظ. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي. وإذا غيّرت أيًّا منهما، تبقى السنوات والأشهر السابقة كما كانت.
 
 **لأي شركة:** يضبط كل شخص ساعاته وإجازاته والعطل التي يأخذها مكتبه من «الإعدادات». وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام». وإن عملت فيها في أحد الأعوام، فافتحها وتخطَّها في ذلك العام.
 
-**شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
+**تغيّرت ساعات عملك؟** إذا غيّرت ساعاتك المخططة من «الإعدادات»، تبدأ الساعات الجديدة من اليوم وتحتفظ الأيام السابقة بخطتها. وإذا بدأ التغيير قبل ذلك أو كان سيبدأ لاحقًا، كدوام رمضان، فاختر «تغيير الساعات من يوم آخر».
+
+**شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. وتظهر تحت الرابط العطل التي سترسلها معه. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
 
 **بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة».
