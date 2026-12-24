@@ -2,7 +2,7 @@
 
 import { dayOf, minuteOf, monthRange, weekRange } from './dates.js';
 import { city, onFloorChange, scenery } from './city.js';
-import { DAY_MINUTES, daysIn, sumUp, withFreeTime } from './hours.js';
+import { DAY_MINUTES, daysIn, isPlanned, sumUp, withFreeTime } from './hours.js';
 import { brand, h, icon, meter } from './ui.js';
 import { dayOffName, duration, fullDay, standing, t, timeOfDay, weekdayName } from './words.js';
 
@@ -36,13 +36,14 @@ function hint(d, now, name) {
   return d.worked ? t('leftToday', { left: duration(left), h }) : t('plannedToday', { h });
 }
 
+/** With nothing planned there is nothing to compare with, the same as on the pages. */
 const totalBlock = (label, total) => h(
   'div',
   { class: 'sum' },
   h('h2', {}, label),
-  h('p', { class: 'sum-value' }, h('b', {}, duration(total.worked)), ' ', h('span', {}, t('of', { h: duration(total.target) }))),
+  h('p', { class: 'sum-value' }, h('b', {}, duration(total.worked)), ' ', total.target > 0 && h('span', {}, t('of', { h: duration(total.target) }))),
   meter(total.worked, total.target),
-  h('p', { class: 'sum-standing' }, standing(total, false)),
+  isPlanned(total) && (total.worked > 0 || total.target > 0) && h('p', { class: 'sum-standing' }, standing(total, false)),
 );
 
 export function createClock(app) {

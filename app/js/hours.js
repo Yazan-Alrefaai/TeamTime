@@ -94,6 +94,9 @@ export function sumUp(days, today) {
   return total;
 }
 
+/** Whether these days have a plan to compare with. Hours worked on days off are still ahead of one. */
+export const isPlanned = ({ target, saved }) => target > 0 || saved > 0;
+
 /**
  * What is missing to finish the plan for these days, and the workdays left to do it. Today is one until its hours are done,
  * and so is yesterday while its clock still runs.

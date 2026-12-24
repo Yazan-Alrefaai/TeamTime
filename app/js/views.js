@@ -4,8 +4,8 @@ import { addDays, dayOf, eachDay, fullYear, isDay, makeDay, monthRange, weekRang
 import { appliedDaysOff, listDaysOff, ownOutside } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import {
-  allowanceOn, averageDay, changeAllowance, changePlan, DAY_MINUTES, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed,
-  weekPlanOn, withFreeTime,
+  allowanceOn, averageDay, changeAllowance, changePlan, DAY_MINUTES, dayBalance, daysIn, isPlanned, stillToWork, sumUp,
+  vacationDaysUsed, weekPlanOn, withFreeTime,
 } from './hours.js';
 import { holidayNames, rulesLink, rulesOf } from './rules.js';
 import { button, choice, field, h, icon, meter, toast } from './ui.js';
@@ -13,9 +13,6 @@ import {
   countDays, countWorkdays, dateRange, dayNumber, dayOffName, describeDay, duration, fullDay, hoursMinutes, languages, listOf,
   monthName, standing, t, timeOfDay, weekdayName, weekdayShort,
 } from './words.js';
-
-/** Whether these days have a plan to compare with. Hours worked on days off are still ahead of one. */
-const isPlanned = ({ target, saved }) => target > 0 || saved > 0;
 
 const offTag = (off) => h('span', { class: `tag tag-${off.kind}` }, icon(off.kind), dayOffName(off));
 

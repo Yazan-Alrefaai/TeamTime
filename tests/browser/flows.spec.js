@@ -2333,8 +2333,17 @@ describe('the rest', () => {
     assert.match(await tt.text('.total'), /30h 10m/);
     assert.doesNotMatch(await tt.text('.total'), /plan\b|of 0/);
 
+    // Nor does the panel with the clock, which phones only show in full on the Week page.
+    for (const [lang, sums] of [['en', 'This week 30h 10m This month 30h 10m'], ['ar', 'هذا الأسبوع 30 س 10 د هذا الشهر 30 س 10 د']]) {
+      for (const [tab, size] of [['month', [1440, 900]], ['week', [1440, 900]], ['week', [390, 844]]]) {
+        await tt.open({ state: person({ lang, plans }), tab, size });
+        assert.equal(await tt.text('.sums'), sums, `${tab}, ${size}`);
+      }
+    }
+
     // A month from before the start has no plan either.
     await tt.open({ state: person(), tab: 'month' });
+    assert.match(await tt.text('.sums'), /^This week 30h 10m of 40h .* plan This month 30h 10m of \d+h .* plan/);
     assert.match(await page(), /Still to work .* Free hours left/);
     await tt.click('#step-back');
     assert.doesNotMatch(await page(), /plan\b|of 0|Free hours/);
@@ -2344,6 +2353,7 @@ describe('the rest', () => {
     const daysOff = [{ id: 'a', name: 'Trip', kind: 'vacation', from: '2026-12-13', to: '2026-12-19', yearly: false }];
     await tt.open({ state: person({ daysOff }) });
     assert.match(await tt.text('.total'), /30h 10m ahead of plan/);
+    assert.match(await tt.text('.sums'), /^This week 30h 10m 30h 10m ahead of plan This month/);
   });
 
   test('more hours than fit in the days left get a hint about days off, not a number of hours a day', async () => {
