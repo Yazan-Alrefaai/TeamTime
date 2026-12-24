@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from '../app/js/dates.js';
-import { planOn } from '../app/js/hours.js';
+import { allowanceOn, planOn } from '../app/js/hours.js';
 import { applyRules, holidayEntries, readRules, rulesInLink, rulesLink, rulesOf, usesRules } from '../app/js/rules.js';
 import { cleanState, newState } from '../app/js/store.js';
 
@@ -127,6 +127,8 @@ test('using a link’s rules changes the rules from this week and keeps everythi
     { from: '2026-12-13', minutes: TEAM.minutes },
   ]);
   assert.deepEqual([state.vacationDays, state.freeMinutes, state.festivals], [10, 4 * H, TEAM.festivals]);
+  assert.equal(allowanceOn(state, 'freeMinutes', '2026-11-30'), 0, 'earlier months keep the free hours they had');
+  assert.equal(allowanceOn(state, 'vacationDays', '2025-12-31'), 20);
   assert.deepEqual(state.days, { '2026-12-07': [{ in: 480, out: 960 }] });
   assert.deepEqual(state.daysOff.map((d) => d.name), ['vacation 2026-08-03', 'Independence Day']);
   assert.equal(usesRules(state, team, TODAY), true);

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { daysIn, sumUp, vacationDaysUsed, withFreeTime } from '../app/js/hours.js';
+import {
+  allowanceOn, changeAllowance, daysIn, sumUp, vacationDaysUsed, withFreeTime,
+} from '../app/js/hours.js';
 import { cleanState, fillNewRules, fromBackup, newState, toBackup } from '../app/js/store.js';
 import { readTeam } from '../app/js/team.js';
 import { duration, standing } from '../app/js/words.js';
@@ -115,6 +117,33 @@ test('a 0 someone chose is kept when the team’s values are filled in', () => {
   const chosen = cleanState({ ...newState(TEAM, '2026-01-01'), vacationDays: 0, freeMinutes: 0 });
   fillNewRules(chosen, TEAM);
   assert.deepEqual([chosen.vacationDays, chosen.freeMinutes], [0, 0]);
+});
+
+test('new free hours count from this month on, and new vacation days from this year on', () => {
+  const state = stateWith();
+  changeAllowance(state, 'freeMinutes', 2 * H, '2026-12-17');
+  changeAllowance(state, 'freeMinutes', 0, '2026-12-18');
+  changeAllowance(state, 'vacationDays', 15, '2026-12-17');
+  assert.deepEqual([state.freeMinutes, state.vacationDays], [0, 15]);
+  const free = (day) => allowanceOn(state, 'freeMinutes', day);
+  assert.deepEqual(['2026-01-01', '2026-11-30', '2026-12-01', '2027-05-01'].map(free), [4 * H, 4 * H, 0, 0]);
+  changeAllowance(state, 'freeMinutes', 3 * H, '2027-02-01');
+  assert.deepEqual(['2026-11-30', '2026-12-01', '2027-01-31', '2027-02-01'].map(free), [4 * H, 0, 0, 3 * H]);
+  assert.deepEqual(['2025-06-01', '2026-01-01', '2027-06-01'].map((day) => allowanceOn(state, 'vacationDays', day)), [10, 15, 15]);
+
+  const untouched = stateWith();
+  changeAllowance(untouched, 'freeMinutes', 4 * H, '2026-12-17');
+  assert.deepEqual(untouched, stateWith(), 'choosing the same again records nothing');
+});
+
+test('earlier vacation days and free hours are saved, and data without them still loads', () => {
+  const state = stateWith();
+  assert.equal('earlier' in cleanState(state), false);
+  changeAllowance(state, 'freeMinutes', 0, '2026-12-17');
+  assert.deepEqual(cleanState(state), state);
+  assert.deepEqual(fromBackup(toBackup(state, '2026-12-17T10:00:00.000Z')), state);
+  assert.throws(() => cleanState({ ...state, earlier: { freeMinutes: [{ before: 'soon', value: 1 }] } }), /earlier/);
+  assert.throws(() => cleanState({ ...state, earlier: { vacationDays: [{ before: '2026-01-01', value: 99 }] } }), /earlier/);
 });
 
 test('team.json: vacation days and free hours, and mistakes in them', () => {

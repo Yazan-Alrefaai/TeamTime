@@ -803,6 +803,18 @@ describe('settings', () => {
     assert.equal(await tt.run(() => document.getElementById('plan-0').value), '240');
   });
 
+  test('changed free hours leave the months before as they were', async () => {
+    const plans = [{ from: '2026-11-29', minutes: [330, 510, 480, 480, 600, 0, 0] }];
+    const state = person({ startDate: '2026-11-30', plans, days: { '2026-11-30': [{ in: 540, out: 840 }] } });
+    await tt.open({ state, tab: 'settings' });
+    await tt.fill('#free-hours', 0);
+    assert.equal((await tt.saved()).freeMinutes, 0);
+    await tt.toTab('month');
+    assert.doesNotMatch(await tt.text('.stats'), /free hours/i);
+    await tt.click('#step-back');
+    assert.match(await tt.text('.stats'), /Plan met, 3h 30m of 4h free hours used/);
+  });
+
   test('a festival of more than ten days keeps its length, also when ticked again', async () => {
     await tt.open({ state: person({ festivals: { 'eid-al-adha': 12 } }), tab: 'settings' });
     assert.equal(await tt.run(() => document.getElementById('days-eid-al-adha').selectedOptions[0].textContent), '12 days');

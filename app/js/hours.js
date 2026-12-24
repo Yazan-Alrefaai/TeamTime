@@ -1,6 +1,8 @@
 // Hours worked, hours planned, and how they compare. Everything is in whole minutes.
 
-import { addDays, dayOf, daysBetween, eachDay, makeDay, minuteOf, weekday } from './dates.js';
+import {
+  addDays, dayOf, daysBetween, eachDay, makeDay, minuteOf, monthRange, weekday, yearOf,
+} from './dates.js';
 import { daysOffByDay } from './daysoff.js';
 
 export const DAY_MINUTES = 1440;
@@ -18,6 +20,24 @@ export const planOn = (plans, day) => weekPlanOn(plans, day)[weekday(day)];
 export function changePlan(plans, from, minutes, today = from) {
   const known = from > today ? from : today;
   return [...plans.filter((p) => p.from < from), { from, minutes }, ...plans.filter((p) => p.from > known)];
+}
+
+// Vacation days and free hours: `state` has the numbers in force now. When one changes, `state.earlier` keeps what it was
+// before this year or month, as { before, value }, oldest first.
+
+/** The `vacationDays` or `freeMinutes` (`what`) that were, or are, in force on a day. */
+export const allowanceOn = (state, what, day) => (state.earlier?.[what]?.find((e) => day < e.before)?.value ?? state[what]);
+
+/** Change the vacation days from this year on, or the free hours from this month on. Earlier ones keep what they had. */
+export function changeAllowance(state, what, value, today) {
+  const old = state[what];
+  if (value === old) return;
+  const before = what === 'vacationDays' ? makeDay(yearOf(today), 1, 1) : monthRange(today).from;
+  const known = state.earlier?.[what] ?? [];
+  if (old !== undefined && !known.some((e) => e.before >= before)) {
+    state.earlier = { ...state.earlier, [what]: [...known, { before, value: old }] };
+  }
+  state[what] = value;
 }
 
 export const elapsed = (active, now) => Math.max(0, Math.floor((now - active.since) / 60_000));

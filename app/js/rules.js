@@ -3,7 +3,7 @@
 // no name, no hours, no vacations or sick days.
 
 import { addDays, daysBetween, isDay, yearOf } from './dates.js';
-import { changePlan, weekPlanOn } from './hours.js';
+import { changeAllowance, changePlan, weekPlanOn } from './hours.js';
 import { MAX_DAYS, readTeam, WEEKDAYS } from './team.js';
 import { t } from './words.js';
 
@@ -125,8 +125,8 @@ export function usesRules(state, team, today) {
 export function applyRules(state, team, today) {
   if (!samePlan(weekPlanOn(state.plans, today), team.minutes)) state.plans = changePlan(state.plans, today, [...team.minutes]);
   state.weekStart = team.weekStart;
-  state.vacationDays = team.vacationDays;
-  state.freeMinutes = team.freeMinutes;
+  changeAllowance(state, 'vacationDays', team.vacationDays, today);
+  changeAllowance(state, 'freeMinutes', team.freeMinutes, today);
   state.festivals = { ...team.festivals };
   state.daysOff.push(...holidayEntries(team, today, state.daysOff));
 }

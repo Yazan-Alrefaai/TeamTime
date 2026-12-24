@@ -87,8 +87,8 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 - Each weekday has planned hours, for example 10 hours on Sunday and 5 on Saturday. A day off removes that day's planned hours, so a week with a holiday needs fewer hours.
 - **Ahead of plan** and **behind plan** compare your hours with the plan for the days that are over. Today only counts once you've worked more than today's plan, so you're never "behind" just because the day isn't over yet.
 - If you change your planned hours in **Settings**, the new hours start today. Days before keep the plan they were worked under. For a change that began earlier, or one that is still to come, such as Ramadan hours or a new contract, choose **Change from another day**. Changes still to come are listed there, and you can edit or remove them.
-- **Vacation days:** a vacation uses one of your vacation days only on a day with planned hours. Holidays, sick days and days you don't work cost nothing. Vacation planned for later in the year counts as soon as you add it, so you always see what's left. Each calendar year starts again from the full number. If your company lets you carry days over, raise the number in **Settings** for that year.
-- **Free hours:** each month you can be short by your free hours, for example by leaving early, and still be on plan. They only cover being behind, so being ahead doesn't use them, and they don't carry over to the next month. They count for the whole month, so a week can show you behind while the month is on plan.
+- **Vacation days:** a vacation uses one of your vacation days only on a day with planned hours. Holidays, sick days and days you don't work cost nothing. Vacation planned for later in the year counts as soon as you add it, so you always see what's left. Each calendar year starts again from the full number. If your company lets you carry days over, raise the number in **Settings** and set it back the next January. A change counts for the whole year you make it in, and earlier years keep their number.
+- **Free hours:** each month you can be short by your free hours, for example by leaving early, and still be on plan. They only cover being behind, so being ahead doesn't use them, and they don't carry over to the next month. They count for the whole month, so a week can show you behind while the month is on plan. If you change them, earlier months keep the free hours they had.
 
 ## Your hours stay on your computer
 
@@ -229,7 +229,7 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف.
 
-**الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، وتعرض صفحة «العطل» ما أخذته وما هو قادم وما تبقى لك. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي.
+**الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، وتعرض صفحة «العطل» ما أخذته وما هو قادم وما تبقى لك. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي. وإذا غيّرت أيًّا منهما، تبقى السنوات والأشهر السابقة كما كانت.
 
 **لأي شركة:** يضبط كل شخص ساعاته وإجازاته والعطل التي يأخذها مكتبه من «الإعدادات». وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام».
 

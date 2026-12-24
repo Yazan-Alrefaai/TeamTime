@@ -4,7 +4,8 @@ import { addDays, dayOf, fullYear, isDay, makeDay, monthRange, weekRange, yearOf
 import { listDaysOff } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import {
-  averageDay, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, weekPlanOn, withFreeTime,
+  allowanceOn, averageDay, changeAllowance, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, weekPlanOn,
+  withFreeTime,
 } from './hours.js';
 import { holidayNames, rulesLink, rulesOf } from './rules.js';
 import { button, choice, field, h, icon, meter, toast } from './ui.js';
@@ -211,7 +212,8 @@ export function monthView(app) {
   const { to } = weekRange(month.to, state.weekStart);
   const grid = daysIn(state, team, from, to, now);
   const days = grid.filter((d) => d.day >= month.from && d.day <= month.to);
-  const total = withFreeTime(sumUp(days, today), state.freeMinutes);
+  const freeMinutes = allowanceOn(state, 'freeMinutes', month.from);
+  const total = withFreeTime(sumUp(days, today), freeMinutes);
   const isOver = month.to < today;
   const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7));
   const off = listDaysOff(state, team, month.from, month.to);
@@ -232,7 +234,7 @@ export function monthView(app) {
         note: month.from <= today && (total.worked > 0 || total.target > 0) && standing(total, isOver),
       }),
       monthAhead(days, today, isOver),
-      state.freeMinutes > 0 && freeHours(total, isOver),
+      freeMinutes > 0 && freeHours(total, isOver),
     ),
     h(
       'div',
@@ -388,9 +390,10 @@ export function settingsView(app) {
       h(
         'div',
         { class: 'fields' },
-        vacationField(state.vacationDays, (days) => app.update((s) => { s.vacationDays = days; })),
-        freeTimeField(state.freeMinutes, (minutes) => app.update((s) => { s.freeMinutes = minutes; })),
+        vacationField(state.vacationDays, (days) => app.update((s) => changeAllowance(s, 'vacationDays', days, dayOf(Date.now())))),
+        freeTimeField(state.freeMinutes, (minutes) => app.update((s) => changeAllowance(s, 'freeMinutes', minutes, dayOf(Date.now())))),
       ),
+      h('p', { class: 'note' }, t('timeOffNote')),
     ),
     h(
       'div',

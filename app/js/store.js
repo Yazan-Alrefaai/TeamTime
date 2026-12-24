@@ -68,6 +68,14 @@ export function cleanState(raw) {
   check(vacationDays === undefined || isInt(vacationDays, 0, MAX_VACATION_DAYS), 'vacation days');
   check(freeMinutes === undefined || isInt(freeMinutes, 0, MAX_FREE_HOURS * 60), 'free hours');
 
+  // What they were in earlier years and months, once one of them has changed.
+  const { earlier } = raw;
+  const earlierOf = (list, max) => {
+    check(Array.isArray(list) && list.every((e) => isObject(e) && isDay(e.before) && isInt(e.value, 0, max)), 'earlier time off');
+    return list.map((e) => ({ before: e.before, value: e.value })).sort((a, b) => (a.before < b.before ? -1 : 1));
+  };
+  check(earlier === undefined || isObject(earlier), 'earlier time off');
+
   const { active } = raw;
   check(active === null || (isObject(active) && isDay(active.day) && isInt(active.in, 0, DAY_MINUTES - 1)
     && Number.isFinite(active.since)), 'running clock');
@@ -110,6 +118,12 @@ export function cleanState(raw) {
     })).filter(([id]) => FESTIVALS.some((f) => f.id === id))),
     ...(vacationDays === undefined ? {} : { vacationDays }),
     ...(freeMinutes === undefined ? {} : { freeMinutes }),
+    ...(earlier && {
+      earlier: {
+        ...(earlier.vacationDays && { vacationDays: earlierOf(earlier.vacationDays, MAX_VACATION_DAYS) }),
+        ...(earlier.freeMinutes && { freeMinutes: earlierOf(earlier.freeMinutes, MAX_FREE_HOURS * 60) }),
+      },
+    }),
     changes: entriesOf(raw.changes, 'holiday changes', (_, value) => {
       const change = mendSpan(value);
       check(change === null || isSpan(change), 'holiday changes');
