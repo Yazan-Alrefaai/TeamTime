@@ -1,7 +1,7 @@
 // The four pages: week, month, days off and settings.
 
 import { addDays, dayOf, fullYear, isDay, makeDay, monthRange, weekRange, yearOf } from './dates.js';
-import { listDaysOff } from './daysoff.js';
+import { listDaysOff, ownOutside } from './daysoff.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import {
   averageDay, changePlan, dayBalance, daysIn, stillToWork, sumUp, vacationDaysUsed, withFreeTime,
@@ -278,6 +278,16 @@ function dayOffRow(app, d) {
 
 const dayOffList = (app, list) => h('ul', { class: 'offs' }, list.map((d) => dayOffRow(app, d)));
 
+/** Days off with a heading for each year but this one. What began in an earlier year and isn't over is with this year's. */
+function dayOffYears(app, list, thisYear) {
+  const today = dayOf(app.now);
+  const yearIn = (d) => (d.to >= today ? Math.max(thisYear, yearOf(d.from)) : yearOf(d.from));
+  return [...new Set(list.map(yearIn))].map((year) => [
+    year !== thisYear && h('h4', {}, String(year)),
+    dayOffList(app, list.filter((d) => yearIn(d) === year)),
+  ]);
+}
+
 /** The year's vacation days, one block each: still free, coming up, and taken. */
 function vacationCard(state, team, today) {
   const year = yearOf(today);
@@ -300,17 +310,19 @@ export function daysOffView(app) {
   const today = dayOf(now);
   const thisYear = yearOf(today);
   const own = (d) => d.source === 'own' || d.source === 'mark';
-  const all = listDaysOff(state, team, makeDay(thisYear - 1, 1, 1), addDays(today, 365), { withRemoved: true });
+  const [first, last] = [makeDay(thisYear - 1, 1, 1), addDays(today, 365)];
+  const outside = ownOutside(state, first, last);
+  const all = [
+    ...outside.filter((d) => d.to < first),
+    ...listDaysOff(state, team, first, last, { withRemoved: true }),
+    ...outside.filter((d) => d.from > last),
+  ];
   const coming = all.filter((d) => d.to >= today);
   // Vacation days count from January 1, so the person's own days off from before the start date are listed too. The
   // office's holidays from before it weren't theirs. Newest first, the way a history reads.
   const earlier = all.filter((d) => d.to < today && !d.removed && (own(d) || d.to >= state.startDate)).reverse();
   // One that was just saved and is already over goes under Earlier, so that opens to show it.
   if (earlier.some((d) => isSaved(app, d)) && !coming.some((d) => isSaved(app, d))) app.showEarlier = true;
-  const later = coming.filter((d) => yearOf(d.from) > thisYear);
-  const soon = coming.filter((d) => yearOf(d.from) <= thisYear);
-  const recent = earlier.filter((d) => yearOf(d.from) >= thisYear);
-  const lastYear = earlier.filter((d) => yearOf(d.from) < thisYear);
   // Someone who started counting this year may have taken days off before that, and not know they can be added.
   const askEarlier = state.startDate > makeDay(thisYear, 1, 1) && !earlier.some((d) => own(d) && d.to < state.startDate);
   return h(
@@ -320,16 +332,14 @@ export function daysOffView(app) {
     state.vacationDays > 0 && vacationCard(state, team, today),
     askEarlier && h('p', { class: 'note', id: 'earlier-note' }, t('earlierNote', { year: thisYear })),
     h('h3', {}, t('comingUp')),
-    !coming.length && h('p', { class: 'note' }, t('nothingComing')),
-    soon.length > 0 && dayOffList(app, soon),
-    later.length > 0 && [h('h4', {}, String(thisYear + 1)), dayOffList(app, later)],
+    !coming.some((d) => d.from <= last) && h('p', { class: 'note' }, t('nothingComing')),
+    dayOffYears(app, coming, thisYear),
     h('p', { class: 'note' }, t('holidaysFilled'), ' ', h('a', { href: '#settings', id: 'to-holidays', onclick: () => app.showNext('office-holidays') }, t('holidaysChoose'))),
     earlier.length > 0 && h(
       'details',
       { id: 'earlier', open: app.showEarlier, ontoggle: (e) => { app.showEarlier = e.target.open; } },
       h('summary', { id: 'earlier-summary' }, icon('next'), t('earlier')),
-      recent.length > 0 && dayOffList(app, recent),
-      lastYear.length > 0 && [h('h4', {}, String(thisYear - 1)), dayOffList(app, lastYear)],
+      dayOffYears(app, earlier, thisYear),
     ),
   );
 }

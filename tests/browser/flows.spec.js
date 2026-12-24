@@ -707,6 +707,23 @@ describe('days off', () => {
     assert.equal(await shows('#earlier .off'), false);
   });
 
+  test('every day off you added is on the page, however far away, under its year', async () => {
+    const off = (id, from, to = from) => ({ id, name: id, kind: 'vacation', from, to, yearly: false });
+    await tt.open({ state: person({ daysOff: [off('Hajj', '2028-06-01', '2028-06-05'), off('Next winter', '2027-12-20', '2027-12-24'), off('Long ago', '2023-05-02')] }), tab: 'daysOff' });
+    const list = () => tt.run(() => [...document.querySelectorAll('.view h3, .view h4, .view summary, .off-name b')].map((el) => el.textContent));
+    assert.deepEqual(await list(), ['Coming up', 'Christmas', '2027', 'New Year’s Day', 'Next winter', '2028', 'Hajj', 'Earlier', '2023', 'Long ago']);
+
+    // One with a wrong year can be seen, and removed.
+    await add('2062-12-21', '2062-12-22');
+    await tt.noDialog();
+    await tt.until(() => document.querySelectorAll('.off').length === 6);
+    assert.deepEqual((await list()).slice(6, 9), ['Hajj', '2062', 'Family trip']);
+    await tt.click('.off[data-new]');
+    await tt.click('dialog .btn-danger-quiet');
+    await tt.noDialog();
+    assert.equal((await tt.saved()).daysOff.length, 3);
+  });
+
   test('the last day follows the first day until you choose one', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     await tt.click('#add-off');

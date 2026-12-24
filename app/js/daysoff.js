@@ -123,6 +123,21 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }
 
+/**
+ * The person's own days off that lie wholly before or after a period, in date order, so none of them is out of reach.
+ * Apart from listDaysOff, because a mistyped year would have that work out every festival up to then.
+ */
+export function ownOutside(state, from, to) {
+  const list = [
+    // One that repeats every year is in the period too, unless it starts later.
+    ...state.daysOff.filter((d) => d.from > to || (d.to < from && !d.yearly))
+      .map((d) => ({ ...d, key: d.yearly ? `own:${d.id}@${yearOf(d.from)}` : `own:${d.id}`, source: 'own' })),
+    ...Object.entries(state.marks).filter(([day, kind]) => kind !== 'work' && (day < from || day > to))
+      .map(([day, kind]) => ({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day })),
+  ];
+  return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+}
+
 /** Map of day to the day off that applies on it. A mark on a single day wins over everything. */
 export function daysOffByDay(state, team, from, to) {
   const byDay = new Map();

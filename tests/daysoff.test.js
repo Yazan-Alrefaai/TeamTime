@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { daysOffByDay, festivalDates, listDaysOff, nextFestival } from '../app/js/daysoff.js';
+import { daysOffByDay, festivalDates, listDaysOff, nextFestival, ownOutside } from '../app/js/daysoff.js';
 import { newState } from '../app/js/store.js';
 import { readTeam } from '../app/js/team.js';
 
@@ -67,6 +67,20 @@ test('team holidays: one date, a range, and every year', () => {
     ['Summer closing', '2027-08-01', '2027-08-05'],
   ]);
   assert.equal(listDaysOff(stateWith(), team, '2029-01-01', '2029-12-31').length, 1);
+});
+
+test('own days off outside a period are found without going through all the years between', () => {
+  const off = (id, from, to, yearly = false) => ({ id, name: id, kind: 'vacation', from, to, yearly });
+  const state = stateWith({
+    festivals: { 'new-year': 1 },
+    daysOff: [
+      off('typo', '9062-06-01', '9062-06-02'), off('inside', '2026-06-01', '2026-06-02'), off('old', '2023-06-01', '2023-06-02'),
+      off('later yearly', '2029-06-01', '2029-06-01', true), off('old yearly', '2020-06-01', '2020-06-01', true), off('over the edge', '2027-12-30', '2028-01-02'),
+    ],
+    marks: { '2030-01-01': 'sick', '2030-01-02': 'work' },
+  });
+  assert.deepEqual(ownOutside(state, '2025-01-01', '2027-12-31').map((d) => d.key),
+    ['own:old', 'own:later yearly@2029', 'mark:2030-01-01', 'own:typo']);
 });
 
 test('own days off can repeat every year, from the first year on', () => {
