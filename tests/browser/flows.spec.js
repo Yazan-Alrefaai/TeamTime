@@ -772,6 +772,43 @@ describe('days off', () => {
     assert.equal((await tt.saved()).daysOff.length, 1);
   });
 
+  const sides = () => tt.run(() => Object.fromEntries([...document.querySelectorAll('.off')].map((el) => [el.querySelector('.off-name b').textContent, el.querySelector('.off-side').innerText])));
+
+  test('a holiday you work through says so and can be put back, and isn’t in the month’s list', async () => {
+    const state = person({ changes: { 'christmas@2026': { from: '2026-12-22', to: '2026-12-22' } }, marks: { '2026-12-22': 'work' } });
+    await tt.open({ state, tab: 'month' });
+    assert.equal(await tt.has('.legend'), false);
+    await tt.toTab('daysOff');
+    assert.equal((await sides()).Christmas, 'You work through it');
+    await tt.click(`[id="back-${encodeURIComponent('christmas@2026')}"]`);
+    await tt.until(() => document.querySelector('.off-side').innerText === '8h off');
+    const saved = await tt.saved();
+    assert.deepEqual([saved.marks, saved.changes], [{}, state.changes]);
+  });
+
+  test('a day is listed once when it was marked as something else than its holiday', async () => {
+    await tt.open({ state: person({ marks: { '2026-12-25': 'vacation' } }), tab: 'month' });
+    assert.equal(await tt.text('.legend'), 'Vacation December 25');
+    await tt.toTab('daysOff');
+    assert.deepEqual(Object.keys(await sides()), ['Vacation', 'New Year’s Day']);
+  });
+
+  test('your own days off stay in the list when another day off or work takes their place', async () => {
+    const off = (id, day) => ({ id, name: id, kind: 'vacation', from: day, to: day, yearly: false });
+    await tt.open({ state: person({ daysOff: [off('Rest', '2026-12-25'), off('Meeting', '2026-12-21')], marks: { '2026-12-21': 'work' } }), tab: 'daysOff' });
+    const shown = await sides();
+    assert.equal(shown.Rest, 'Falls on a day off');
+    assert.equal(shown.Meeting, 'You work through it');
+    await tt.click('[id="off-own%3AMeeting"]');
+    await tt.until(() => document.querySelector('dialog[open] .btn-danger-quiet'));
+  });
+
+  test('the hours of a holiday inside a vacation are only counted once', async () => {
+    const trip = { id: 'trip', name: 'Trip', kind: 'vacation', from: '2026-12-20', to: '2026-12-24', yearly: false };
+    await tt.open({ state: person({ daysOff: [trip], changes: { 'christmas@2026': { from: '2026-12-22', to: '2026-12-22' } } }), tab: 'daysOff' });
+    assert.deepEqual(await sides(), { Trip: '32h off', Christmas: '8h off', 'New Year’s Day': 'Falls on a day off' });
+  });
+
   test('a holiday can be moved for a year, skipped and put back', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     const row = `[id="off-${encodeURIComponent('christmas@2026')}"]`;

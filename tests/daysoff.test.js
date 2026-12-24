@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { daysOffByDay, festivalDates, listDaysOff, nextFestival, ownOutside } from '../app/js/daysoff.js';
+import { appliedDaysOff, daysOffByDay, festivalDates, listDaysOff, nextFestival, ownOutside } from '../app/js/daysoff.js';
 import { newState } from '../app/js/store.js';
 import { readTeam } from '../app/js/team.js';
 
@@ -67,6 +67,15 @@ test('team holidays: one date, a range, and every year', () => {
     ['Summer closing', '2027-08-01', '2027-08-05'],
   ]);
   assert.equal(listDaysOff(stateWith(), team, '2029-01-01', '2029-12-31').length, 1);
+});
+
+test('days off that apply: not one the person works through, and only one for each day', () => {
+  const base = { festivals: { christmas: 1, 'eid-al-fitr': 3 } };
+  const keys = (changes, from = '2026-12-01', to = '2026-12-31') => appliedDaysOff(stateWith({ ...base, ...changes }), TEAM, from, to).map((d) => d.key);
+  assert.deepEqual(keys({}), ['christmas@2026']);
+  assert.deepEqual(keys({ marks: { '2026-12-25': 'work' } }), []);
+  assert.deepEqual(keys({ marks: { '2026-12-25': 'vacation' } }), ['mark:2026-12-25']);
+  assert.deepEqual(keys({ marks: { '2027-03-10': 'work' } }, '2027-03-01', '2027-03-31'), ['eid-al-fitr@1448'], 'the other two days still apply');
 });
 
 test('own days off outside a period are found without going through all the years between', () => {

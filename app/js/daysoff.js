@@ -149,3 +149,9 @@ export function daysOffByDay(state, team, from, to) {
   }
   return byDay;
 }
+
+/** The days off of a period that count on at least one of its days: not one worked through or replaced by another. */
+export function appliedDaysOff(state, team, from, to) {
+  const applied = new Set([...daysOffByDay(state, team, from, to).values()].map((d) => d.key));
+  return listDaysOff(state, team, from, to).filter((d) => applied.has(d.key));
+}
