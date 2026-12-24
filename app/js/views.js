@@ -296,22 +296,36 @@ export function daysOffView(app) {
   const { state, team, now } = app;
   const today = dayOf(now);
   const thisYear = yearOf(today);
-  const all = listDaysOff(state, team, makeDay(thisYear, 1, 1), addDays(today, 365), { withRemoved: true });
+  const own = (d) => d.source === 'own' || d.source === 'mark';
+  const all = listDaysOff(state, team, makeDay(thisYear - 1, 1, 1), addDays(today, 365), { withRemoved: true });
   const coming = all.filter((d) => d.to >= today);
-  const earlier = all.filter((d) => d.to < today && d.to >= state.startDate && !d.removed);
+  // Vacation days count from January 1, so the person's own days off from before the start date are listed too. The
+  // office's holidays from before it weren't theirs. Newest first, the way a history reads.
+  const earlier = all.filter((d) => d.to < today && !d.removed && (own(d) || d.to >= state.startDate)).reverse();
   const later = coming.filter((d) => yearOf(d.from) > thisYear);
   const soon = coming.filter((d) => yearOf(d.from) <= thisYear);
+  const recent = earlier.filter((d) => yearOf(d.from) >= thisYear);
+  const lastYear = earlier.filter((d) => yearOf(d.from) < thisYear);
+  // Someone who started counting this year may have taken days off before that, and not know they can be added.
+  const askEarlier = state.startDate > makeDay(thisYear, 1, 1) && !earlier.some((d) => own(d) && d.to < state.startDate);
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
     pageHead(t('daysOff'), {}, button(t('addDaysOff'), () => app.openDayOff(null), { cls: 'btn-main', iconName: 'plus', id: 'add-off' })),
     state.vacationDays > 0 && vacationCard(state, team, today),
+    askEarlier && h('p', { class: 'note', id: 'earlier-note' }, t('earlierNote', { year: thisYear })),
     h('h3', {}, t('comingUp')),
     !coming.length && h('p', { class: 'note' }, t('nothingComing')),
     soon.length > 0 && dayOffList(app, soon),
     later.length > 0 && [h('h4', {}, String(thisYear + 1)), dayOffList(app, later)],
     h('p', { class: 'note' }, t('holidaysFilled'), ' ', h('a', { href: '#settings', id: 'to-holidays', onclick: () => app.showNext('office-holidays') }, t('holidaysChoose'))),
-    earlier.length > 0 && h('details', {}, h('summary', {}, icon('next'), t('earlier')), dayOffList(app, earlier)),
+    earlier.length > 0 && h(
+      'details',
+      {},
+      h('summary', {}, icon('next'), t('earlier')),
+      recent.length > 0 && dayOffList(app, recent),
+      lastYear.length > 0 && [h('h4', {}, String(thisYear - 1)), dayOffList(app, lastYear)],
+    ),
   );
 }
 

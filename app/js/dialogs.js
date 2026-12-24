@@ -183,7 +183,10 @@ export function openDayOff(app, entry) {
   const name = h('input', { type: 'text', id: 'off-name', value: saved?.name ?? '', maxlength: 80, placeholder: t('namePlaceholder') });
   const yearly = h('input', { type: 'checkbox', id: 'off-yearly', checked: saved?.yearly });
   const error = h('p', { class: 'error', role: 'alert' });
-  first.addEventListener('change', () => { if (first.value > last.value) last.value = first.value; });
+  // While adding, the last day follows the first until the person chooses one. It never ends before the first.
+  let lastChosen = Boolean(entry);
+  first.addEventListener('change', () => { if (!lastChosen || first.value > last.value) last.value = first.value; });
+  last.addEventListener('change', () => { lastChosen = true; });
 
   function submit() {
     const dates = { from: fullYear(first.value), to: fullYear(last.value) };

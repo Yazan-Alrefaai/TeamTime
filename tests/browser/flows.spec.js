@@ -641,6 +641,49 @@ describe('days off', () => {
     assert.deepEqual((await tt.saved()).daysOff, []);
   });
 
+  // Vacation days count from January 1, so days off taken before the start date must be there too, newest first.
+  test('days off from before you started counting, and from last year, are listed under Earlier', async () => {
+    const state = person({
+      daysOff: [{ id: 'old', name: 'Old trip', kind: 'vacation', from: '2025-11-03', to: '2025-11-05', yearly: false }],
+      marks: { '2026-07-26': 'vacation' },
+    });
+    await tt.open({ state, tab: 'daysOff' });
+    await add('2026-11-29', '2026-11-30');
+    await tt.noDialog();
+    await tt.click('details summary');
+    const rows = await tt.run(() => [...document.querySelectorAll('details .off')].map((el) => el.innerText.replace(/\s+/g, ' ').trim()));
+    assert.equal(rows.length, 3, rows.join(' | '));
+    assert.match(rows[0], /^Family trip November 29 – 30/);
+    assert.match(rows[1], /^Vacation Sunday, July 26/);
+    assert.match(rows[2], /^Old trip November 3 – 5/);
+    assert.equal(await tt.text('details h4'), '2025');
+    assert.match(await tt.text('.allowance'), /3 taken/);
+  });
+
+  test('the last day follows the first day until you choose one', async () => {
+    await tt.open({ state: person(), tab: 'daysOff' });
+    await tt.click('#add-off');
+    const lastDay = () => tt.run(() => document.getElementById('off-to').value);
+    await tt.fill('#off-from', '2026-12-01');
+    assert.equal(await lastDay(), '2026-12-01');
+    await tt.fill('#off-to', '2026-12-03');
+    await tt.fill('#off-from', '2026-12-02');
+    assert.equal(await lastDay(), '2026-12-03');
+    await tt.fill('#off-from', '2026-12-05');
+    assert.equal(await lastDay(), '2026-12-05');
+  });
+
+  test('someone who started counting this year is told that earlier days off can be added too', async () => {
+    await tt.open({ state: person(), tab: 'daysOff' });
+    assert.ok(await tt.has('#earlier-note'));
+    assert.match(await tt.text('#earlier-note'), /earlier in 2026/);
+    await add('2026-11-29', '2026-11-30');
+    await tt.noDialog();
+    assert.equal(await tt.has('#earlier-note'), false);
+    await tt.open({ state: person({ startDate: '2025-06-01' }), tab: 'daysOff' });
+    assert.equal(await tt.has('#earlier-note'), false);
+  });
+
   test('a year typed as 26 means 2026', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     await add('0026-12-21', '0026-12-22');
