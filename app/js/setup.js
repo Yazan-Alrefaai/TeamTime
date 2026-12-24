@@ -7,11 +7,25 @@ import { brand, button, choice, field, h } from './ui.js';
 import { languages, listOf, t } from './words.js';
 
 /**
+ * What to know about the team's settings: 'missing' when the form had to start without them, 'arrived' when they came
+ * after the person had already chosen something, or null.
+ */
+export function teamNotice(state, { retryTeam, useTeam }) {
+  const missing = state === 'missing';
+  return h(
+    'div',
+    { class: 'notice', id: 'team-notice', hidden: !state },
+    h('p', {}, t(missing ? 'teamMissing' : 'teamArrived')),
+    missing ? button(t('tryAgain'), retryTeam, { id: 'team-button' }) : button(t('useTeam'), useTeam, { cls: 'btn-main', id: 'team-button' }),
+  );
+}
+
+/**
  * `draft` is a new, unsaved state. `installSteps` is set in Safari, where the installed app can't see
  * what was entered in the browser, so people need to install first. `fromLink` is set when the draft
  * comes from rules someone shared, with the names of the holidays it adds.
  */
-export function setupScreen(draft, { damaged, installSteps, fromLink, begin, restore, redraw }) {
+export function setupScreen(draft, { damaged, installSteps, fromLink, team, begin, restore, redraw, ...actions }) {
   const today = dayOf(Date.now());
   const skyline = h('div', { class: 'skyline' });
 
@@ -60,6 +74,7 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, begin, res
           fromLink.holidays.length > 0 && ` ${t('linkHolidays', { names: listOf(fromLink.holidays) })}`,
         ),
       ),
+      teamNotice(team, actions),
       h(
         'div',
         { class: 'setup-top' },

@@ -4,7 +4,7 @@ import { dayOf, minuteOf } from './dates.js';
 import { createClock } from './clock.js';
 import { openDay, openDayOff, openForgotten, openRules } from './dialogs.js';
 import { finish, looksForgotten, planOn } from './hours.js';
-import { setupScreen } from './setup.js';
+import { setupScreen, teamNotice } from './setup.js';
 import { dueReminder } from './reminders.js';
 import { holidayEntries, readRules, rulesInLink } from './rules.js';
 import { createStore, fillNewRules, fromBackup, newState, toBackup } from './store.js';
@@ -341,6 +341,52 @@ function run(storage) {
     return state;
   }
 
+  // The team's settings can also come late, or not at all, while a new person is already at setup.
+
+  let teamKnown = false; // Until then, app.team is only a general start.
+  let draftBefore = null; // The draft as it was before the person changed anything.
+  let draftLacksTeam = false;
+
+  const contents = (state) => JSON.stringify({ ...state, lang: null });
+  const teamState = () => (draftLacksTeam ? (teamKnown ? 'arrived' : 'missing') : null);
+  const teamActions = {
+    async retryTeam() {
+      if (!await loadTeam()) toast(t('teamStillMissing'));
+    },
+    /** Start again from the team's settings, with the language and name already given. */
+    useTeam() {
+      const { lang, name } = draft;
+      newDraft();
+      Object.assign(draft, { lang, name });
+      build();
+      document.querySelector('.plan select').focus({ preventScroll: true });
+    },
+  };
+
+  function newDraft() {
+    const rules = rulesForSetup();
+    draft = startDraft(rules);
+    draftBefore = contents(draft);
+    draftLacksTeam = !rules && !teamKnown;
+  }
+
+  /** Fill in the team's settings that just arrived, but only offer them to someone who has already chosen something. */
+  function showTeamInSetup() {
+    if (!draft || rulesForSetup()) return;
+    if (contents(draft) !== draftBefore) {
+      // Only the notice, because redrawing the form would disturb someone who is typing.
+      const notice = document.getElementById('team-notice');
+      const onButton = notice.contains(document.activeElement);
+      notice.replaceWith(teamNotice(teamState(), teamActions));
+      if (onButton) document.getElementById('team-button').focus({ preventScroll: true });
+    } else if (draftLacksTeam || contents(startDraft(null)) !== draftBefore) {
+      const { lang } = draft;
+      newDraft();
+      draft.lang = lang;
+      refocus(build);
+    }
+  }
+
   /** A link that arrives while TeamTime is already open. */
   function openLink(hash) {
     const rules = takeLink(hash);
@@ -357,7 +403,7 @@ function run(storage) {
   function build() {
     if (!store.state) {
       const rules = rulesForSetup();
-      draft ??= startDraft(rules);
+      if (!draft) newDraft();
       applyLanguage(draft.lang);
       root.dataset.tab = 'setup';
       root.removeAttribute('data-compact');
@@ -366,6 +412,8 @@ function run(storage) {
       root.replaceChildren(...setupScreen(draft, {
         damaged: store.damaged,
         fromLink: rules && { holidays: draft.daysOff.map((d) => d.name) },
+        team: teamState(),
+        ...teamActions,
         installSteps: app.canInstall() && !app.installPrompt ? app.installSteps() : null,
         begin: (state) => {
           if (!saving(() => store.replace(state))) return;
@@ -429,8 +477,9 @@ function run(storage) {
   function showChanges() {
     redrawAfter = pressed;
     if (pressed) return;
-    if (app.tab !== 'settings') render();
-    else if (clock) {
+    if (!clock) showTeamInSetup();
+    else if (app.tab !== 'settings') render();
+    else {
       app.now = Date.now();
       clock.refresh();
     }
@@ -487,6 +536,7 @@ function run(storage) {
 
   // The team's shared settings
 
+  /** Returns false if they couldn't be loaded. */
   async function loadTeam() {
     try {
       const response = await fetch('team.json', { cache: 'no-cache' });
@@ -495,7 +545,12 @@ function run(storage) {
       const { team, problems } = readTeam(raw);
       for (const problem of problems) console.warn(`team.json: ${problem}`);
       app.team = team;
-      storage.setItem(TEAM_KEY, JSON.stringify(raw));
+      teamKnown = true;
+      try {
+        storage.setItem(TEAM_KEY, JSON.stringify(raw));
+      } catch {
+        // Only a copy for when there is no connection.
+      }
       // Only from a team.json fetched just now: the copy saved earlier can be older than these settings.
       const s = store.state;
       if (s && (s.vacationDays === undefined || s.freeMinutes === undefined)) {
@@ -506,15 +561,20 @@ function run(storage) {
         }
       }
       showChanges();
+      return true;
     } catch (error) {
       console.warn('Using the last known team settings.', error);
+      return false;
     }
   }
 
   async function begin() {
     store.open();
     const known = storage.getItem(TEAM_KEY);
-    if (known) app.team = readTeam(JSON.parse(known)).team;
+    if (known) {
+      app.team = readTeam(JSON.parse(known)).team;
+      teamKnown = true;
+    }
     const loading = loadTeam();
     let startHash = location.hash;
     const link = takeLink(startHash);

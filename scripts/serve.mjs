@@ -18,7 +18,7 @@ const TYPES = {
 
 /**
  * A server for the files in `folder`, at the path `base`. `change(name, body)` can return another body for a
- * file, or a body for one that doesn't exist. The browser tests use it.
+ * file, or a body for one that doesn't exist, at once or later. The browser tests use it.
  */
 export function fileServer(folder, base = '/', change = (name, body) => body) {
   const root = resolve(folder);
@@ -28,7 +28,7 @@ export function fileServer(folder, base = '/', change = (name, body) => body) {
     const name = wanted === '' || wanted?.endsWith('/') ? `${wanted}index.html` : wanted;
     const file = resolve(root, name ?? 'not-found');
     const inside = name !== null && file.startsWith(root + sep);
-    const body = inside ? change(name, await readFile(file).catch(() => null)) : null;
+    const body = inside ? await change(name, await readFile(file).catch(() => null)) : null;
     if (body === null) response.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
     else response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' }).end(body);
   });

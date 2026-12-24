@@ -2,8 +2,8 @@
 // The tests look at what was saved and at the controls' ids, so a new look doesn't break them.
 
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
-import { person, teamTime, TODAY } from './teamtime.js';
+import { after, describe, test } from 'node:test';
+import { person, TEAM, teamTime, TODAY } from './teamtime.js';
 
 const tt = teamTime();
 const TUESDAY = '2026-12-15';
@@ -69,6 +69,78 @@ describe('starting out', () => {
       assert.doesNotMatch(notice, /bottom|أسفل/);
       assert.ok(gap >= 0 && gap < 80, `the button is ${gap}px below the message`);
     }
+  });
+});
+
+describe('starting out while the team’s settings are missing or late', () => {
+  const TEAM_PLAN = [600, 420, 360, 360, 360, 0, 300];
+  const plan = () => tt.run(() => Array.from({ length: 7 }, (_, i) => Number(document.getElementById(`plan-${i}`).value)));
+  const serve = async (team) => {
+    await tt.offline();
+    await tt.online('app', { 'team.json': team });
+  };
+  const visit = async (team) => {
+    await serve(team);
+    await tt.open();
+  };
+  const begin = async () => {
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    return tt.saved();
+  };
+  after(() => serve(undefined));
+
+  test('a file that can’t be read is mentioned, and trying again brings the team’s settings', async () => {
+    await visit('not json at all');
+    assert.match(await tt.text('#team-notice'), /haven’t arrived/);
+    await tt.click('#team-button');
+    await tt.shows('#toast', /still can’t be loaded/);
+    await serve(JSON.stringify(TEAM));
+    await tt.click('#team-button');
+    await tt.until(() => document.getElementById('team-notice').hidden);
+    assert.deepEqual(await plan(), TEAM_PLAN);
+    const saved = await begin();
+    assert.deepEqual(saved.plans[0].minutes, TEAM_PLAN);
+    assert.equal(saved.vacationDays, 10);
+    assert.equal(saved.freeMinutes, 240);
+    assert.deepEqual(saved.festivals, TEAM.festivals);
+  });
+
+  test('settings that come late fill in a form nobody has changed, and keep its language', async () => {
+    let arrive;
+    await visit(new Promise((done) => { arrive = done; }));
+    assert.match(await tt.text('#team-notice'), /haven’t arrived/);
+    await tt.click('#lang-ar');
+    arrive(JSON.stringify(TEAM));
+    await tt.until(() => document.getElementById('plan-0').value === '600');
+    assert.ok(await tt.run(() => document.getElementById('team-notice').hidden));
+    const saved = await begin();
+    assert.equal(saved.lang, 'ar');
+    assert.deepEqual(saved.plans[0].minutes, TEAM_PLAN);
+    assert.equal(saved.vacationDays, 10);
+  });
+
+  test('settings that come late are only offered to someone who has already chosen something', async () => {
+    let arrive;
+    await visit(new Promise((done) => { arrive = done; }));
+    await tt.fill('#plan-5', 240);
+    await tt.run(() => { document.getElementById('name').focus(); });
+    await tt.browser.type('Li');
+    arrive(JSON.stringify(TEAM));
+    await tt.shows('#team-notice', /have arrived/);
+    await tt.browser.type('na');
+    assert.equal((await plan())[5], 240, 'nothing changes by itself');
+    await tt.click('#team-button');
+    assert.deepEqual(await plan(), TEAM_PLAN);
+    assert.ok(await tt.run(() => document.getElementById('team-notice').hidden));
+    const saved = await begin();
+    assert.equal(saved.name, 'Lina');
+    assert.deepEqual(saved.plans[0].minutes, TEAM_PLAN);
+  });
+
+  test('nothing is said when the settings are there', async () => {
+    await visit(JSON.stringify(TEAM));
+    assert.ok(await tt.run(() => document.getElementById('team-notice').hidden));
   });
 });
 
