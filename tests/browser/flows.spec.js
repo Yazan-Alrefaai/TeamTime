@@ -6,11 +6,16 @@ import { describe, test } from 'node:test';
 import { person, teamTime, TODAY } from './teamtime.js';
 
 const tt = teamTime();
+const SUNDAY = '2026-12-13';
+const MONDAY = '2026-12-14';
 const TUESDAY = '2026-12-15';
+const WEDNESDAY = '2026-12-16';
 const startOf = (n) => `dialog .entry:nth-child(${n}) input:first-of-type`;
 const endOf = (n) => `dialog .entry:nth-child(${n}) input:last-of-type`;
 const problems = () => tt.run(() => [...document.querySelectorAll('dialog .error')].map((p) => p.textContent).filter(Boolean));
 const undo = () => tt.click('#toast button');
+/** A time on a day, as the milliseconds the app saves. */
+const msAt = (day, time) => new Date(`${day}T${time}:00`).getTime();
 
 describe('starting out', () => {
   test('a new person sets up their week, and it is still there after a reload', async () => {
@@ -190,6 +195,167 @@ describe('forgetting to start or stop', () => {
     const saved = await tt.saved();
     assert.equal(saved.active, null);
     assert.deepEqual(saved.days[TODAY], [{ in: 540, out: 1050 }]);
+  });
+
+  test('the next morning nobody can say they are still working, and Stop work asks when they left', async () => {
+    await tt.open({ state: running(WEDNESDAY, 540), time: '08:30' });
+    await tt.until(() => document.querySelector('dialog[open] #left-at'));
+    assert.equal(await tt.text('dialog footer'), 'Cancel Save hours');
+    await tt.click('dialog footer button[type=button]');
+    await tt.noDialog();
+    assert.equal((await tt.saved()).active.stillWorkingAt, undefined);
+    await tt.pass(20);
+    await tt.until(() => document.querySelector('dialog[open] #left-at'));
+    await tt.browser.press('Escape');
+    await tt.noDialog();
+    await tt.click('#switch');
+    await tt.fill('#left-at', '17:00');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).days, { [WEDNESDAY]: [{ in: 540, out: 1020 }] });
+  });
+
+  test('the time TeamTime was last open stays the same until the clock is stopped', async () => {
+    const seen = String(msAt(WEDNESDAY, '17:20'));
+    await tt.open({ state: running(WEDNESDAY, 540), time: '08:30', storage: { 'teamtime:seen': seen } });
+    const offer = () => tt.text('dialog[open] #use-last-open');
+    const dismiss = async () => {
+      assert.equal(await offer(), 'Use 5:20 PM, when TeamTime was last open');
+      await tt.browser.press('Escape');
+      await tt.noDialog();
+    };
+    await tt.until(() => document.querySelector('dialog[open]'));
+    await dismiss();
+    await tt.click('#switch');
+    await dismiss();
+    await tt.pass(20);
+    await tt.until(() => document.querySelector('dialog[open]'));
+    await dismiss();
+    await tt.reload();
+    await tt.until(() => document.querySelector('dialog[open]'));
+    await tt.click('#use-last-open');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).days[WEDNESDAY], [{ in: 540, out: 1040 }]);
+  });
+
+  test('a window that stayed open all along doesn’t say when it was last open', async () => {
+    await tt.open({ state: running(TODAY, 540), time: '21:35' });
+    for (let i = 0; i < 4; i += 1) await tt.pass(10);
+    await tt.until(() => document.querySelector('dialog[open] #left-at'));
+    await tt.browser.press('Escape');
+    await tt.noDialog();
+    await tt.click('#switch');
+    assert.equal(await tt.has('dialog[open] #left-at'), true);
+    assert.equal(await tt.has('#use-last-open'), false);
+  });
+});
+
+describe('a night shift', () => {
+  const before = { [SUNDAY]: [{ in: 540, out: 870 }], [MONDAY]: [{ in: 540, out: 1050 }], [TUESDAY]: [{ in: 540, out: 1020 }] };
+  const night = (minute, changes) => person({ days: before, active: { day: WEDNESDAY, in: minute }, ...changes });
+
+  test('after midnight its day is not behind yet', async () => {
+    await tt.open({ state: night(1320), time: '02:00' });
+    assert.equal(await tt.text(`#day-${WEDNESDAY} .row-hours`), '4h of 8h');
+    assert.equal(await tt.text('.total-standing'), 'On plan');
+    assert.deepEqual(await tt.run(() => [...document.querySelectorAll('.sum-standing')].map((p) => p.textContent)), ['On plan', 'On plan']);
+    await tt.pass(4 * 60);
+    await tt.click('#switch');
+    assert.equal(await tt.text(`#day-${WEDNESDAY} .row-hours`), '8h of 8h');
+  });
+
+  test('last week isn’t finished while its last shift runs', async () => {
+    const saturday = '2026-12-12';
+    await tt.open({ state: person({ days: {}, startDate: saturday, active: { day: saturday, in: 1320 } }), day: SUNDAY, time: '02:00' });
+    await tt.click('#step-back');
+    assert.equal(await tt.text('.total-standing'), '4h ahead of plan');
+  });
+
+  test('the panel names the day the clock belongs to', async () => {
+    await tt.open({ state: night(1260), time: '01:30' });
+    assert.equal(await tt.text('.hint'), '3h 30m to go, full day at 5:00 AM');
+    assert.equal(await tt.text('#fix-day'), 'Edit Wednesday’s hours');
+    await tt.pass(3 * 60 + 30);
+    assert.equal(await tt.text('.hint'), 'Wednesday’s 8h are done');
+    await tt.pass(60);
+    assert.equal(await tt.text('.hint'), 'Wednesday’s 8h are done, plus 1h');
+    await tt.click('#switch');
+    assert.equal(await tt.text('#fix-day'), 'Edit today’s hours');
+
+    await tt.open({ state: night(1260, { marks: { [WEDNESDAY]: 'holiday' } }), time: '01:30' });
+    assert.equal(await tt.text('.hint'), 'No work was planned on Wednesday, so this is all extra');
+  });
+
+  test('a full day that is reached after midnight says it is the next day', async () => {
+    await tt.open({ state: person({ active: { day: TODAY, in: 1200 } }), time: '20:30' });
+    assert.equal(await tt.text('.hint'), '9h 30m to go, full day at 6:00 AM (next day)');
+    await tt.open({ state: person({ active: { day: TODAY, in: 840 } }), time: '20:30' });
+    assert.equal(await tt.text('.hint'), '3h 30m to go, full day at 12:00 AM', 'midnight is the end of today');
+  });
+
+  test('the week says when an end is on the next day', async () => {
+    const days = { ...before, [WEDNESDAY]: [{ in: 540, out: 1020 }, { in: 1260, out: 1500 }] };
+    await tt.open({ state: person({ days }) });
+    assert.equal(await tt.text(`#day-${WEDNESDAY} .row-times`), '9:00 AM – 5:00 PM 9:00 PM – 1:00 AM (next day)');
+  });
+
+  const correct = async (start, end) => {
+    await tt.click('#fix-day');
+    await tt.fill(startOf(1), start);
+    if (end) await tt.fill('#active-end', end);
+  };
+
+  test('someone who pressed Start after midnight moves the start back to last night', async () => {
+    await tt.open({ state: person({ days: before, active: { day: TODAY, in: 60 } }), time: '01:30' });
+    await correct('22:00');
+    assert.match(await tt.text('dialog .entries'), /That’s yesterday, so these hours count for Wednesday, December 16\./);
+    await tt.submit();
+    await tt.noDialog();
+    const saved = await tt.saved();
+    assert.deepEqual(saved.active, { day: WEDNESDAY, in: 1320, since: msAt(WEDNESDAY, '22:00') });
+    assert.deepEqual(saved.days, before);
+    assert.equal(await tt.run(() => document.querySelector('.timer').textContent.slice(0, 4)), '3:30');
+  });
+
+  test('and can enter when they left at the same time', async () => {
+    await tt.open({ state: person({ days: before, active: { day: TODAY, in: 10 } }), time: '09:00' });
+    await correct('22:00', '06:00');
+    await tt.submit();
+    await tt.noDialog();
+    const saved = await tt.saved();
+    assert.equal(saved.active, null);
+    assert.deepEqual(saved.days, { ...before, [WEDNESDAY]: [{ in: 1320, out: 1800 }] });
+  });
+
+  test('a start that is too far back or on top of other hours is explained', async () => {
+    const days = { ...before, [WEDNESDAY]: [{ in: 780, out: 1380 }] };
+    await tt.open({ state: person({ days, active: { day: TODAY, in: 60 } }), time: '01:30' });
+    for (const end of [null, '01:15']) {
+      await correct('22:00', end);
+      await tt.submit();
+      assert.deepEqual(await problems(), ['This overlaps other hours.']);
+      await tt.browser.press('Escape');
+      await tt.noDialog();
+    }
+    await tt.pass(9 * 60);
+    await correct('11:00');
+    await tt.submit();
+    assert.deepEqual(await problems(), ['That’s later than now.']);
+    assert.equal((await tt.saved()).active.in, 60);
+  });
+
+  test('moving the start back over last night’s hours is explained', async () => {
+    const days = { ...before, [WEDNESDAY]: [{ in: 1260, out: 1560 }] };
+    await tt.open({ state: person({ days, active: { day: TODAY, in: 540 } }) });
+    await correct('01:00');
+    await tt.submit();
+    assert.deepEqual(await problems(), ['This overlaps other hours.']);
+    assert.equal((await tt.saved()).active.in, 540);
+    await tt.fill(startOf(1), '02:00');
+    await tt.submit();
+    await tt.noDialog();
+    assert.equal((await tt.saved()).active.in, 120);
   });
 });
 
@@ -532,6 +698,12 @@ describe('reminders', () => {
     await tt.pass(30);
     await tt.reload();
     assert.deepEqual(await notes(), []);
+  });
+
+  test('name the day of a shift that started yesterday', async () => {
+    await turnOn({ state: person({ days: {}, active: { day: WEDNESDAY, in: 1320 } }), time: '05:50' });
+    await tt.pass(10);
+    assert.match((await notes())[0][1], /^Wednesday’s 8h are done/);
   });
 
   test('say once that the clock isn’t running when work usually has begun', async () => {
