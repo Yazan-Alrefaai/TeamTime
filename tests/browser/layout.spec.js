@@ -148,6 +148,19 @@ for (const [lang, language] of [['en', 'English'], ['ar', 'Arabic']]) {
       }
     }
 
+    // After midnight the panel names the day the clock belongs to, and its full day can be on the next one.
+    for (const [name, day, start, time] of [
+      ['after midnight, far behind', '2026-12-16', 1260, '01:30'],
+      ['after midnight, with the hours done', '2026-12-16', 780, '01:30'],
+      ['in the evening, with a full day after midnight', TODAY, 1200, '20:30'],
+    ]) {
+      test(`a clock that runs ${name}`, async () => {
+        const state = farBehind(lang);
+        await tt.open({ state: { ...state, active: { day, in: start } }, time });
+        assert.deepEqual(await atEverySize('#switch'), {});
+      });
+    }
+
     test('on plan with free hours in use', async () => {
       await tt.open({ state: freeInUse(lang), tab: 'month', time: '10:42' });
       assert.match(await tt.text('.sums'), lang === 'ar' ? /الحرة/ : /free hours/);

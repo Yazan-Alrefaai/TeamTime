@@ -367,6 +367,8 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 /* Enlarged a lot, a row has only room for a word, so the sign goes above it. */
 @media (max-width: 339px) { .row .tag { flex-wrap: wrap; } }
 .total { padding-block: 14px; border-block-start: 1px solid var(--line-strong); background: var(--sunken); }
+/* On the narrowest phones a long time, such as 32h 15m, needs the room beside the word Total. */
+@media (max-width: 339px) { .total { grid-template-columns: auto minmax(0, 1fr) auto; } }
 .total > b { font-weight: 600; }
 .total-standing { font-size: 14px; }
 .total .row-hours b { font-size: 20px; }
