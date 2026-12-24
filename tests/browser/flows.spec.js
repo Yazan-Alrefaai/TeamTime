@@ -552,9 +552,13 @@ describe('a night shift', () => {
 
   test('last week isn’t finished while its last shift runs', async () => {
     const saturday = '2026-12-12';
-    await tt.open({ state: person({ days: {}, startDate: saturday, active: { day: saturday, in: 1320 } }), day: SUNDAY, time: '02:00' });
+    // Thursday is as long as its plan, so only the shift makes a difference.
+    const days = { '2026-12-10': [{ in: 540, out: 1140 }] };
+    await tt.open({ state: person({ days, startDate: '2026-12-10', active: { day: saturday, in: 1320 } }), day: SUNDAY, time: '02:00' });
     await tt.click('#step-back');
     assert.equal(await tt.text('.total-standing'), '4h ahead of plan');
+    await tt.click('#switch');
+    assert.equal(await tt.text('.total-standing'), '4h over plan');
   });
 
   test('the panel names the day the clock belongs to', async () => {
@@ -2042,6 +2046,15 @@ describe('two windows', () => {
     assert.deepEqual((await tt.saved()).marks, { [TODAY]: 'sick' });
   });
 
+  test('a day off made half in the other one closes the dialog here too', async () => {
+    await tt.open({ state: person({ marks: { [TODAY]: 'sick' } }) });
+    await tt.click(`#day-${TODAY}`);
+    await elsewhere({ halfDays: [TODAY] });
+    await tt.noDialog();
+    await tt.shows('#toast', /changed in another window/);
+    assert.deepEqual((await tt.saved()).halfDays, [TODAY]);
+  });
+
   test('a change to anything else leaves the dialog and what was typed in it', async () => {
     await tt.open({ state: person() });
     await tt.click(`#day-${TUESDAY}`);
@@ -2108,7 +2121,7 @@ describe('the rest', () => {
     ]);
 
     await tt.open({ state: person({ days: { '2026-12-13': [{ in: 540, out: 870 }] }, name: '' }), tab: 'month', day: '2026-12-15' });
-    assert.deepEqual((await summary()).slice(0, 3), ['December 2026', '4h 30m behind plan, after 4h free hours', 'Free hours: 4h used, 0h left of 4h']);
+    assert.deepEqual((await summary()).slice(0, 3), ['December 2026', '4h 30m behind plan, after 4h of free hours', 'Free hours: 4h used, 0h left of 4h']);
 
     // A month that hasn't begun has nothing to compare yet, and one without a plan never does.
     await tt.click('#step-on');

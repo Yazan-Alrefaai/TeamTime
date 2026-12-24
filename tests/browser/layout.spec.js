@@ -49,6 +49,11 @@ const farBehind = (lang) => ({
   ...usual(lang), startDate: '2026-12-01', plans: [{ from: '2026-11-29', minutes: Array(7).fill(645) }], days: { '2026-12-01': [{ in: 540, out: 550 }] },
 });
 
+/** Someone behind by less than their free hours, which is a long line too. */
+const freeInUse = (lang) => ({
+  ...usual(lang), startDate: '2026-12-16', freeMinutes: 1230, days: { '2026-12-16': [{ in: 540, out: 590 }] },
+});
+
 /** Everything that is wrong with the page on the screen. It runs in the page. */
 function look() {
   const found = [];
@@ -142,6 +147,12 @@ for (const [lang, language] of [['en', 'English'], ['ar', 'Arabic']]) {
         });
       }
     }
+
+    test('on plan with free hours in use', async () => {
+      await tt.open({ state: freeInUse(lang), tab: 'month', time: '10:42' });
+      assert.match(await tt.text('.sums'), lang === 'ar' ? /الحرة/ : /free hours/);
+      assert.deepEqual(await atEverySize('#switch'), {});
+    });
 
     for (const tab of ['week', 'month']) {
       test(`${tab}, far behind with every free hour used`, async () => {
