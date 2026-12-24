@@ -623,6 +623,7 @@ function run(storage) {
     app.now = Date.now();
     clock.refresh();
     swap(view.firstChild, VIEWS[app.tab](app));
+    field.dispatchEvent(new Event('redrawn')); // What is said about the field was redrawn too.
     drawnOn = dayOf(app.now);
     outOfDate = false;
   }
@@ -647,6 +648,9 @@ function run(storage) {
       openLink(location.hash);
       return;
     }
+    // A field saves what was typed when the person leaves it, and the Back button leaves it without a word.
+    const field = document.activeElement;
+    if (view?.contains(field) && field.matches('input')) field.blur();
     const tab = location.hash.slice(1);
     app.tab = VIEWS[tab] ? tab : 'week';
     followToday();

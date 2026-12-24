@@ -1876,6 +1876,69 @@ describe('settings', () => {
     assert.equal(await tt.run(() => document.getElementById('start-date').hasAttribute('aria-invalid')), false);
   });
 
+  test('a start date typed on the keyboard is saved once it is whole, not on the way there', async () => {
+    const box = () => tt.run(() => document.getElementById('start-date').value);
+    /** Type a date whose day and month are the same, so their order on this computer makes no difference. */
+    const typeDate = async (digits) => {
+      await tt.run(() => { document.getElementById('start-date').blur(); document.getElementById('start-date').focus(); });
+      for (const digit of digits) {
+        await tt.browser.press(digit);
+        assert.equal((await tt.saved()).startDate, '2026-12-13', `after ${digit} of ${digits}`);
+      }
+      assert.equal(await tt.text('#start-date-error'), '', 'nobody is told off while they type');
+    };
+    for (const [lang, late, early] of [
+      ['en', 'Choose today or an earlier day. You’re still counting since December 13.', 'Check the year. You’re still counting since December 13.'],
+      ['ar', 'اختر اليوم أو يومًا سابقًا. ما زال العدّ منذ 13 كانون الأول.', 'تأكّد من السنة. ما زال العدّ منذ 13 كانون الأول.'],
+    ]) {
+      await tt.open({ state: person({ lang }), tab: 'settings' });
+      for (const [digits, day, error] of [['01012027', '2027-01-01', late], ['01010202', '0202-01-01', early]]) {
+        await typeDate(digits);
+        assert.equal(await box(), day);
+        await tt.click('#view-title');
+        assert.equal(await tt.text('#start-date-error'), error);
+        assert.equal(await box(), day, 'it stays as typed');
+        assert.equal((await tt.saved()).startDate, '2026-12-13');
+      }
+      await typeDate('05052026');
+      await tt.click('#view-title');
+      assert.equal((await tt.saved()).startDate, '2026-05-05');
+      assert.equal(await tt.text('#start-date-error'), '');
+    }
+
+    // Enter saves too, and so does going to another page.
+    await tt.open({ state: person(), tab: 'settings' });
+    await typeDate('05052026');
+    await tt.browser.press('Enter');
+    assert.equal((await tt.saved()).startDate, '2026-05-05');
+    await tt.open({ state: person(), tab: 'settings' });
+    await typeDate('05052026');
+    await tt.toTab('week');
+    assert.equal((await tt.saved()).startDate, '2026-05-05');
+    await tt.open({ state: person(), tab: 'week' });
+    await tt.toTab('settings');
+    await typeDate('05052026');
+    await tt.run(() => history.back());
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    assert.equal((await tt.saved()).startDate, '2026-05-05');
+    assert.equal(await tt.run(() => document.querySelectorAll('main > section').length), 1);
+  });
+
+  test('a refused start date keeps its explanation when another window changes something', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.fill('#start-date', '2027-01-15');
+    await tt.run(() => {
+      const state = JSON.parse(localStorage.getItem('teamtime:data'));
+      localStorage.setItem('teamtime:data', JSON.stringify({ ...state, name: 'Changed elsewhere', startDate: '2026-12-01' }));
+      dispatchEvent(new StorageEvent('storage', { key: 'teamtime:data' }));
+    });
+    assert.equal(await tt.run(() => document.getElementById('name').value), 'Changed elsewhere');
+    assert.equal(await tt.run(() => document.getElementById('start-date').value), '2027-01-15');
+    assert.equal(await tt.text('#start-date-error'), 'Choose today or an earlier day. You’re still counting since December 1.');
+    await tt.run(() => document.getElementById('start-date').blur());
+    assert.equal((await tt.saved()).startDate, '2026-12-01');
+  });
+
   test('after erasing everything, a new start opens the week', async () => {
     await tt.open({ state: person() });
     await tt.click('#step-back');

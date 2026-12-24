@@ -425,6 +425,57 @@ const GUIDE = {
   ar: 'https://github.com/yazan-alrefaai/TeamTime#بالعربية',
 };
 
+/** The day the plan counts from. One that can't be used stays as it was entered, with the reason beside it. */
+function startDateField(app, today) {
+  const error = h('p', { class: 'error', id: 'start-date-error', role: 'alert' });
+  const problemWith = (day) => {
+    if (!isDay(day) || day > dayOf(Date.now())) return 'badStartDate';
+    return day < '2000-01-01' ? 'badStartYear' : null;
+  };
+  const explain = (problem) => {
+    const { startDate } = app.state;
+    // Looked up, because the page around the field can have been redrawn while someone is in it, or be gone.
+    const place = document.getElementById('start-date-error');
+    if (place) place.textContent = problem ? t(problem, { day: dateRange(startDate, startDate, yearOf(today)) }) : '';
+    if (problem) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  };
+  // The box reports every digit of a date as it's typed, and the days on the way there aren't the one that is meant. So
+  // a typed date waits until the person leaves the box or presses Enter. One chosen from the calendar is saved at once.
+  let typing = false;
+  let waiting = false;
+  const save = () => {
+    waiting = false;
+    const day = fullYear(input.value);
+    const problem = problemWith(day);
+    if (!problem && day !== app.state.startDate) app.update((s) => { s.startDate = day; });
+    explain(problem);
+  };
+  const input = h('input', {
+    type: 'date',
+    id: 'start-date',
+    value: app.state.startDate,
+    max: today,
+    onkeydown: (e) => {
+      typing = true;
+      if (e.key === 'Enter' && waiting) save();
+    },
+    onchange: () => {
+      if (!typing) save();
+      else {
+        waiting = true;
+        explain(null);
+      }
+    },
+    onblur: () => {
+      typing = false;
+      if (waiting) save();
+    },
+    onredrawn: () => { if (input.hasAttribute('aria-invalid')) explain(problemWith(fullYear(input.value))); },
+  });
+  return field(t('countFrom'), input, t('countNote'), error);
+}
+
 export function settingsView(app) {
   const { state } = app;
   const today = dayOf(app.now);
@@ -457,22 +508,7 @@ export function settingsView(app) {
           app.update((s) => { s.weekStart = weekStart; });
           app.go({});
         }),
-        field(t('countFrom'), h('input', {
-          type: 'date',
-          id: 'start-date',
-          value: state.startDate,
-          max: today,
-          onchange: (e) => {
-            const day = fullYear(e.target.value);
-            const ok = isDay(day) && day <= dayOf(Date.now());
-            if (ok) app.update((s) => { s.startDate = day; });
-            // The date stays as typed: a year typed after the day passes through dates that can't be used.
-            if (ok) e.target.removeAttribute('aria-invalid');
-            else e.target.setAttribute('aria-invalid', 'true');
-            const { startDate } = app.state;
-            document.getElementById('start-date-error').textContent = ok ? '' : t('badStartDate', { day: dateRange(startDate, startDate, yearOf(today)) });
-          },
-        }), t('countNote'), h('p', { class: 'error', id: 'start-date-error', role: 'alert' })),
+        startDateField(app, today),
       ),
     ),
     h(

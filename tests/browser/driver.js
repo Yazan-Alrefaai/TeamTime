@@ -76,6 +76,7 @@ const KEYS = {
   ' ': { code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
   z: { code: 'KeyZ', windowsVirtualKeyCode: 90 },
   ئ: { code: 'KeyZ', windowsVirtualKeyCode: 90 },
+  ...Object.fromEntries([...'0123456789'].map((n) => [n, { code: `Digit${n}`, windowsVirtualKeyCode: 48 + Number(n), text: n }])),
 };
 
 async function openChromium(name, path) {
