@@ -125,15 +125,18 @@ function run(storage) {
       }
       lastToggle = Date.now();
     },
-    stopWith(entry, undo) {
+    /** Stop the clock with these hours. `startNow` starts it again at once, for someone back at work the next day. */
+    stopWith(entry, undo = undoTo(store.state), startNow = false) {
       const { day } = store.state.active;
+      const now = Date.now();
       const stopped = app.update((s) => {
-        s.active = null;
+        s.active = startNow ? { day: dayOf(now), in: minuteOf(now), since: now } : null;
         s.days[day] = [...(s.days[day] ?? []), entry].sort((a, b) => a.in - b.in);
       });
       if (stopped) {
         const added = duration(entry.out - entry.in);
-        toast(day === dayOf(Date.now()) ? t('stopped', { h: added }) : t('stoppedOn', { h: added, day: fullDay(day) }), undo);
+        const said = day === dayOf(now) ? t('stopped', { h: added }) : t('stoppedOn', { h: added, day: fullDay(day) });
+        toast(startNow ? `${said} ${t('started', { time: timeOfDay(minuteOf(now)) })}` : said, undo);
       }
       return stopped;
     },
@@ -422,6 +425,11 @@ function run(storage) {
       view.querySelector('[data-new]')?.scrollIntoView({ block: 'nearest' });
       app.savedOff = null;
     });
+    showBadge();
+  }
+
+  /** The dot on the installed app's icon while the clock runs. */
+  function showBadge() {
     if (store.state.active) navigator.setAppBadge?.().catch(() => {});
     else navigator.clearAppBadge?.().catch(() => {});
   }
@@ -445,6 +453,7 @@ function run(storage) {
     else if (clock) {
       app.now = Date.now();
       clock.refresh();
+      showBadge();
     }
   }
 

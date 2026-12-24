@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays, dayOf, fullYear, isDay, monthRange, msAt, weekRange, weekday } from '../app/js/dates.js';
 import {
-  averageDay, changePlan, clockProblem, dayBalance, daysIn, entryProblems, finish, likelyEnd, looksForgotten, planOn, startsLastNight,
-  stillToWork, sumUp, toEntry, usualStart,
+  averageDay, changePlan, clockProblem, dayBalance, daysIn, entryProblems, finish, isVeryLong, likelyEnd, looksForgotten, planOn,
+  startsLastNight, stillToWork, sumUp, toEntry, usualStart,
 } from '../app/js/hours.js';
 import { newState } from '../app/js/store.js';
 
@@ -83,6 +83,18 @@ test('working on a day off counts as extra', () => {
   const days = week(state, msAt(day(8), 0));
   assert.equal(days[1].target, 0);
   assert.equal(days[1].worked - days[1].target, 2 * H);
+});
+
+test('half a day off takes half of the day’s plan, and hours over the rest are extra', () => {
+  const state = stateWith({ marks: { [day(1)]: 'vacation', [day(2)]: 'sick' }, halfDays: [day(1), day(2)], days: { [day(1)]: [entry(9, 13)] } });
+  const days = week(state, msAt(day(8), 0));
+  assert.deepEqual([days[1].target, days[1].saved, days[1].off.kind], [3.5 * H, 3.5 * H, 'vacation']);
+  assert.equal(dayBalance(days[1], day(8)), 0.5 * H);
+  assert.deepEqual([days[2].target, days[2].saved], [3 * H, 3 * H]);
+  // Whole minutes, also for a plan of 5h 15m.
+  state.plans[0].minutes = Array(7).fill(315);
+  const [, odd] = week(state, msAt(day(8), 0));
+  assert.deepEqual([odd.target, odd.saved], [157, 158]);
 });
 
 test('the month target adds up each planned day and is not four weeks of 40', () => {
@@ -203,6 +215,29 @@ test('a start later than now means last night, unless that would be too long ago
   assert.equal(starts(30, 1 * H), false);
   assert.equal(starts(11 * H, 10 * H), false, 'that would be 23 hours');
   assert.equal(starts(null, 1 * H), false);
+});
+
+test('hours that overlap a clock from an earlier day say so', () => {
+  const state = stateWith({ active: { day: SUN, in: 21 * H, since: msAt(SUN, 21 * H) } });
+  const now = msAt(day(1), 7 * H);
+  assert.deepEqual(entryProblems(state, day(1), [entry(5, 6)], now), ['clockRunning']);
+  assert.deepEqual(entryProblems(state, SUN, [toEntry(20 * H, 22 * H)], now), ['overlap'], 'the clock is in that day’s dialog');
+});
+
+test('an end that hasn’t come yet is either too late or before the start', () => {
+  const problem = (start, end, now) => entryProblems(stateWith(), SUN, [toEntry(start * H, end * H)], now)[0];
+  assert.equal(problem(9, 8.5, msAt(SUN, 10 * H)), 'backwards');
+  assert.equal(problem(9, 11, msAt(SUN, 10 * H)), 'future');
+  assert.equal(problem(11, 8, msAt(SUN, 10 * H)), 'future', 'the start hasn’t come either');
+  assert.equal(problem(9, 0, msAt(SUN, 10 * H)), 'future', 'midnight');
+  assert.equal(problem(21, 8, msAt(day(1), 7 * H)), 'future', 'a night shift that isn’t over');
+});
+
+test('very long hours are asked about, unless a day that long is planned', () => {
+  assert.equal(isVeryLong({ in: 9 * H, out: 29 * H }, 8 * H), true);
+  assert.equal(isVeryLong({ in: 9 * H, out: 25 * H }, 8 * H), false);
+  assert.equal(isVeryLong({ in: 8 * H, out: 31 * H }, 24 * H), false);
+  assert.equal(isVeryLong({ in: 9 * H, out: null }, 8 * H), false);
 });
 
 test('an end before the start means the next day', () => {

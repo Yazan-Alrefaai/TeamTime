@@ -37,6 +37,16 @@ test('vacation days: holidays, sick days and workdays inside a vacation cost not
   assert.equal(vacationDaysUsed(state, team, 2026), 3);
 });
 
+test('vacation days: half a day costs half a day, and half a sick day nothing', () => {
+  const state = stateWith({
+    daysOff: [vacation('2026-12-06', '2026-12-07')],
+    marks: { '2026-12-07': 'vacation', '2026-12-08': 'vacation', '2026-12-09': 'sick' },
+    halfDays: ['2026-12-07', '2026-12-08', '2026-12-09'],
+  });
+  // Sunday, half of Monday inside the trip, and half of Tuesday.
+  assert.equal(vacationDaysUsed(state, TEAM, 2026), 2);
+});
+
 test('vacation days: a holiday or sick leave the person adds is not vacation', () => {
   const state = stateWith({
     daysOff: [

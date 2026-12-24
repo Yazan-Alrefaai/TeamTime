@@ -124,9 +124,10 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   for (const d of state.daysOff) if (!d.yearly) add({ ...d, key: `own:${d.id}`, source: 'own' });
   for (const [day, kind] of Object.entries(state.marks)) {
     if (kind === 'work') continue;
+    const half = Boolean(state.halfDays?.includes(day));
     // A holiday the person skipped, and then took on this day after all, keeps its name.
     const { festival, name } = (kind === 'holiday' && skipped.find((s) => s.from <= day && s.to >= day)) || {};
-    add({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day, ...(festival && { festival }), ...(name && { name }) });
+    add({ key: `mark:${day}`, source: 'mark', kind, half, from: day, to: day, ...(festival && { festival }), ...(name && { name }) });
   }
   return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }

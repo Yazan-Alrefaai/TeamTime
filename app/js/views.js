@@ -316,8 +316,9 @@ function vacationCard(state, team, today, year) {
   const taken = vacationDaysUsed(state, team, year, today);
   const left = state.vacationDays - used;
   const kindOf = (i) => {
-    if (i < left) return 'left';
-    return i < state.vacationDays - taken ? 'booked' : 'taken';
+    // Of a day that is half used, the block counts as used.
+    if (i < Math.floor(left)) return 'left';
+    return i < Math.floor(state.vacationDays - taken) ? 'booked' : 'taken';
   };
   const turn = year === yearOf(today) && yearsTurn(state, team, today, left);
   return h('div', { class: 'allowance', id: `vacation-${year}` }, stat(t('vacationYear', { year }), String(Math.max(0, left)), {

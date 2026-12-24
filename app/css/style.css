@@ -358,6 +358,8 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 .bar > .bar-plan { background: var(--track); }
 .bar-plan::before { content: ""; display: block; inline-size: calc(var(--fill) * 100%); block-size: 100%; border-radius: inherit; background: var(--accent); }
 .tag { display: inline-flex; align-items: center; gap: 6px; }
+/* Enlarged a lot, a row has only room for a word, so the sign goes above it. */
+@media (max-width: 339px) { .row .tag { flex-wrap: wrap; } }
 .total { padding-block: 14px; border-block-start: 1px solid var(--line-strong); background: var(--sunken); }
 .total > b { font-weight: 600; }
 .total-standing { font-size: 14px; }

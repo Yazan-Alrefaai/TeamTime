@@ -80,6 +80,14 @@ test('hours the first versions saved but could not read come back', () => {
   assert.deepEqual(state.changes['new-year@2027'], { from: '2027-01-02', to: '2027-01-02' });
 });
 
+test('half days are kept while their day is a vacation or a sick day', () => {
+  const saved = { ...used(), marks: { '2026-12-08': 'sick', '2026-12-09': 'work' }, halfDays: ['2026-12-08', '2026-12-09', '2026-12-10'] };
+  const restored = fromBackup(toBackup(saved, '2026-12-10T10:00:00Z'));
+  assert.deepEqual(restored.halfDays, ['2026-12-08']);
+  assert.equal('halfDays' in fromBackup(toBackup(used(), '2026-12-10T10:00:00Z')), false, 'saved before there were half days');
+  assert.throws(() => fromBackup(toBackup({ ...used(), halfDays: ['tomorrow'] })), /half days/);
+});
+
 test('damaged data is set aside, not deleted', () => {
   const storage = fakeStorage({ 'teamtime:data': '{"version":1,' });
   const store = createStore(storage);
