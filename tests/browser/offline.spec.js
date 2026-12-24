@@ -110,6 +110,37 @@ describe('a new version', () => {
     assert.equal(await version(tt), next.version);
   });
 
+  test('Reload also works after another window has already switched to it', async (t) => {
+    const tt = await visit(t);
+    await tt.offline();
+    await tt.online(next.folder);
+    await comeBack(tt);
+    await tt.until(() => /new version/i.test(document.getElementById('toast').textContent));
+    // What the Reload button in the other window does.
+    await tt.run(async () => {
+      const switched = new Promise((done) => { navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }); });
+      (await navigator.serviceWorker.getRegistration()).waiting.postMessage('activate');
+      await switched;
+    });
+    assert.equal(await version(tt), now.version, 'nothing reloads under someone’s hands');
+    // Another message takes its place, and it comes back.
+    await tt.click('#switch');
+    assert.equal(await offer(tt), false);
+    await comeBack(tt);
+    assert.equal(await offer(tt), true);
+    await tt.click('#toast button');
+    await tt.until((wanted) => document.querySelector('meta[name=version]')?.content === wanted, next.version);
+    await tt.ready();
+    assert.equal(await offer(tt), false);
+  });
+
+  test('the first visit offers no new version', async (t) => {
+    const tt = await visit(t);
+    assert.equal(await offer(tt), false);
+    await comeBack(tt);
+    assert.equal(await offer(tt), false);
+  });
+
   test('a server that is halfway through an update changes nothing', async (t) => {
     const tt = await visit(t);
     await tt.offline();

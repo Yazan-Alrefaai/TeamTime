@@ -2,8 +2,8 @@
 // The tests look at what was saved and at the controls' ids, so a new look doesn't break them.
 
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
-import { person, teamTime, TODAY } from './teamtime.js';
+import { after, describe, test } from 'node:test';
+import { person, TEAM, teamTime, TODAY } from './teamtime.js';
 
 const tt = teamTime();
 const SUNDAY = '2026-12-13';
@@ -53,12 +53,195 @@ describe('starting out', () => {
     assert.equal(await tt.text('#switch'), 'ابدأ الدوام');
   });
 
+  test('someone who started earlier says since when to count, and the plan goes back as far', async () => {
+    await tt.open();
+    const startDate = () => tt.run(() => document.getElementById('start-date').value);
+    assert.equal(await startDate(), TODAY);
+    // The browser reports every digit of a year as it's typed. A day in the future, or none at all, becomes today.
+    for (const typed of [['0002-12-18', '0020-12-18', '0202-12-18', '2026-12-18'], ['2026-12-01', '']]) {
+      for (const day of typed) await tt.fill('#start-date', day);
+      assert.equal(await startDate(), typed.at(-1), 'the box is left alone while someone types');
+      await tt.run(() => document.getElementById('start-date').blur());
+      assert.equal(await startDate(), TODAY);
+    }
+    await tt.fill('#start-date', '2026-12-01');
+    await tt.fill('#week-start', 1);
+    assert.equal(await startDate(), '2026-12-01');
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    const saved = await tt.saved();
+    assert.equal(saved.startDate, '2026-12-01');
+    assert.deepEqual(saved.plans.map((p) => p.from), ['2026-11-30']);
+    assert.equal(await tt.has('#before-start'), false, 'this whole week counts');
+  });
+
+  test('the week says why days before the start don’t count, and leads to where that is changed', async () => {
+    await tt.open({ state: person({ startDate: TODAY, days: {} }) });
+    assert.match(await tt.text('#before-start'), /before December 17 aren’t counted/);
+    await tt.click('#before-start a');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'settings');
+    assert.equal(await tt.run(() => document.activeElement.id), 'start-date');
+    // Nothing to say about a week that counts from its first workday on.
+    await tt.open({ state: person({ startDate: '2026-12-13' }) });
+    assert.equal(await tt.has('#before-start'), false);
+  });
+
   test('hours that can’t be read are kept, and the setup page says so', async () => {
     await tt.open({ storage: { 'teamtime:data': '{"version":1,"name":' } });
     assert.equal(await tt.run(() => document.getElementById('app').dataset.tab), 'setup');
     assert.ok(await tt.has('.setup .notice'));
     assert.equal(await tt.run(() => localStorage.getItem('teamtime:data')), '{"version":1,"name":');
     assert.equal(await tt.run(() => localStorage.getItem('teamtime:damaged')), '{"version":1,"name":');
+  });
+
+  test('that message names the button to press, which is just below it, in both languages', async () => {
+    await tt.open({ storage: { 'teamtime:data': '{"version":1,"name":' } });
+    for (const lang of ['en', 'ar']) {
+      await tt.click(`#lang-${lang}`);
+      const { notice, name, gap } = await tt.run(() => {
+        const message = document.querySelector('.setup .notice');
+        const restore = document.getElementById('restore-backup');
+        return { notice: message.textContent, name: restore.textContent, gap: restore.getBoundingClientRect().top - message.getBoundingClientRect().bottom };
+      });
+      assert.ok(notice.includes(name), notice);
+      assert.doesNotMatch(notice, /bottom|أسفل/);
+      assert.ok(gap >= 0 && gap < 80, `the button is ${gap}px below the message`);
+    }
+  });
+});
+
+describe('starting out while the team’s settings are missing or late', () => {
+  const TEAM_PLAN = [600, 420, 360, 360, 360, 0, 300];
+  const plan = () => tt.run(() => Array.from({ length: 7 }, (_, i) => Number(document.getElementById(`plan-${i}`).value)));
+  const serve = async (team) => {
+    await tt.offline();
+    await tt.online('app', { 'team.json': team });
+  };
+  const visit = async (team) => {
+    await serve(team);
+    await tt.open();
+  };
+  const begin = async () => {
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    return tt.saved();
+  };
+  after(() => serve(undefined));
+
+  test('a file that can’t be read is mentioned, and trying again brings the team’s settings', async () => {
+    await visit('not json at all');
+    assert.match(await tt.text('#team-notice'), /haven’t arrived/);
+    await tt.click('#team-button');
+    await tt.shows('#toast', /still can’t be loaded/);
+    await serve(JSON.stringify(TEAM));
+    await tt.click('#team-button');
+    await tt.until(() => document.getElementById('team-notice').hidden);
+    assert.deepEqual(await plan(), TEAM_PLAN);
+    const saved = await begin();
+    assert.deepEqual(saved.plans[0].minutes, TEAM_PLAN);
+    assert.equal(saved.vacationDays, 10);
+    assert.equal(saved.freeMinutes, 240);
+    assert.deepEqual(saved.festivals, TEAM.festivals);
+  });
+
+  test('settings that come late fill in a form nobody has changed, and keep its language', async () => {
+    let arrive;
+    await visit(new Promise((done) => { arrive = done; }));
+    assert.match(await tt.text('#team-notice'), /haven’t arrived/);
+    await tt.click('#lang-ar');
+    arrive(JSON.stringify(TEAM));
+    await tt.until(() => document.getElementById('plan-0').value === '600');
+    assert.ok(await tt.run(() => document.getElementById('team-notice').hidden));
+    const saved = await begin();
+    assert.equal(saved.lang, 'ar');
+    assert.deepEqual(saved.plans[0].minutes, TEAM_PLAN);
+    assert.equal(saved.vacationDays, 10);
+  });
+
+  test('settings that come late are only offered to someone who has already chosen something', async () => {
+    let arrive;
+    await visit(new Promise((done) => { arrive = done; }));
+    await tt.fill('#plan-5', 240);
+    await tt.run(() => { document.getElementById('name').focus(); });
+    await tt.browser.type('Li');
+    arrive(JSON.stringify(TEAM));
+    await tt.shows('#team-notice', /have arrived/);
+    await tt.browser.type('na');
+    assert.equal((await plan())[5], 240, 'nothing changes by itself');
+    await tt.click('#team-button');
+    assert.deepEqual(await plan(), TEAM_PLAN);
+    assert.ok(await tt.run(() => document.getElementById('team-notice').hidden));
+    const saved = await begin();
+    assert.equal(saved.name, 'Lina');
+    assert.deepEqual(saved.plans[0].minutes, TEAM_PLAN);
+  });
+
+  test('nothing is said when the settings are there', async () => {
+    await visit(JSON.stringify(TEAM));
+    assert.ok(await tt.run(() => document.getElementById('team-notice').hidden));
+  });
+});
+
+describe('opening TeamTime when something in the storage is wrong', () => {
+  test('a damaged copy of the team’s settings is replaced, and the hours are there', async () => {
+    await tt.open({ state: person(), storage: { 'teamtime:team': '{"weekStartsOn":' } });
+    assert.equal(await tt.run(() => document.getElementById('app').dataset.tab), 'week');
+    assert.match(await tt.text('.total'), /30h 10m/);
+    await tt.until(() => localStorage.getItem('teamtime:team')?.endsWith('}'));
+  });
+
+  test('with a full storage, the hours can still be seen', async () => {
+    await tt.open({ state: person() });
+    await tt.run(() => globalThis.test.breakStorage('full'));
+    await tt.reload();
+    assert.match(await tt.text('.total'), /30h 10m/);
+  });
+
+  test('with a full storage, a backup still says it was saved', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.run(() => globalThis.test.breakStorage('full'));
+    await tt.click('#save-backup');
+    await tt.shows('#toast', /^Backup saved.*storage is full/);
+    const file = await tt.run(() => globalThis.test.files[0].text());
+    assert.deepEqual(JSON.parse(file).data.days, person().days);
+  });
+
+  test('with a full storage, the install offer can still be put away', async () => {
+    await tt.open({ state: person() });
+    await tt.run(() => {
+      localStorage.removeItem('teamtime:install-dismissed');
+      globalThis.test.breakStorage('full');
+      globalThis.test.canInstall();
+    });
+    await tt.click('#not-now');
+    assert.equal(await tt.has('#install'), false);
+    await tt.run(() => globalThis.test.canInstall());
+    assert.equal(await tt.has('#install'), false);
+  });
+
+  test('with a full storage, reminders stay off, and the message says why', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.run(() => globalThis.test.breakStorage('full'));
+    await tt.click('#reminders');
+    await tt.shows('#toast', /^Couldn’t save/);
+    assert.equal(await tt.run(() => document.getElementById('reminders').checked), false);
+    assert.deepEqual(await tt.run(() => globalThis.test.notes), [], 'no notification says that they are on');
+    assert.match(await tt.run(() => globalThis.test.errors.splice(0).join()), /^console: .*storage is full/);
+  });
+
+  test('if TeamTime can’t open, the page says that the hours are still there', async () => {
+    await tt.open({ state: person() });
+    await tt.run(() => {
+      globalThis.test.breakStorage('unreadable');
+      globalThis.old = true;
+      location.reload();
+    });
+    await tt.until(() => !globalThis.old && document.querySelector('#app h1'));
+    assert.match(await tt.text('#app'), /couldn’t open.*hours haven’t been deleted/i);
+    assert.match(await tt.run(() => globalThis.test.errors.splice(0).join()), /storage is unreadable/, 'the reason is in the console');
+    await tt.run(() => sessionStorage.removeItem('test:storage'));
+    await tt.click('#reload');
+    await tt.until(() => document.getElementById('app')?.dataset.tab === 'week');
   });
 });
 
@@ -1588,6 +1771,7 @@ describe('settings', () => {
     assert.equal(name, `TeamTime-backup-${TODAY}.json`);
     const saved = await tt.saved();
     assert.ok(saved.lastBackup);
+    assert.equal(await tt.text('#toast'), 'Backup saved.');
 
     await tt.click('#erase');
     await tt.submit();
@@ -1598,6 +1782,37 @@ describe('settings', () => {
     await tt.click('#restore-backup');
     await tt.until(() => document.getElementById('app').dataset.tab !== 'setup');
     assert.deepEqual(await tt.saved(), saved);
+  });
+
+  test('restoring over other hours says whose backup it is and from when, and can be undone', async () => {
+    const lastBackup = new Date(2026, 10, 3, 12).getTime();
+    const backup = (changes) => JSON.stringify({ app: 'TeamTime', savedAt: '2026-11-03T10:00:00Z', data: person({ lastBackup, ...changes }) });
+    const choose = async (text) => {
+      await tt.run((content) => { globalThis.test.chosenFile = content; }, text);
+      await tt.click('#restore-backup');
+      await tt.until(() => document.querySelector('dialog[open]'));
+      return tt.text('dialog .dialog-body');
+    };
+    await tt.open({ state: person(), tab: 'settings' });
+    const before = await tt.saved();
+    const about = await choose(backup({ name: 'Rana', days: { '2026-11-01': [], '2026-11-02': [{ in: 540, out: 600 }] } }));
+    assert.match(about, /Rana/);
+    assert.match(about, /Saved November 3\b/);
+    assert.match(about, /1 day, up to November 2\b/);
+    await tt.submit();
+    await tt.noDialog();
+    assert.equal((await tt.saved()).name, 'Rana');
+    assert.equal(await tt.run(() => document.getElementById('name').value), 'Rana');
+
+    await undo();
+    assert.deepEqual(await tt.saved(), before);
+    assert.equal(await tt.run(() => document.getElementById('name').value), 'Sami', 'Settings shows it too');
+
+    // One without a name, a date or any hours.
+    assert.match(await choose(backup({ name: '', lastBackup: null, days: {} })), /^Hours No hours recorded The backup will replace/);
+    await tt.browser.press('Escape');
+    await tt.noDialog();
+    assert.deepEqual(await tt.saved(), before);
   });
 
   test('a file that isn’t a backup changes nothing', async () => {
@@ -1687,6 +1902,59 @@ describe('sharing rules', () => {
     await tt.open({ state: person(), tab: '#rules=broken' });
     await tt.until(() => document.getElementById('toast').innerText !== '');
     assert.equal((await tt.saved()).vacationDays, 10);
+  });
+});
+
+describe('two windows', () => {
+  /** What another window saves: these fields of the state. */
+  const elsewhere = (changes) => tt.run((more) => {
+    const state = JSON.parse(localStorage.getItem('teamtime:data'));
+    localStorage.setItem('teamtime:data', JSON.stringify({ ...state, ...more }));
+    dispatchEvent(new StorageEvent('storage', { key: 'teamtime:data' }));
+  }, changes);
+  const stopped = () => ({ active: null, days: { ...person().days, [TODAY]: [{ in: 540, out: 600 }] } });
+
+  test('a day changed in the other one is not overwritten by the dialog open in this one', async () => {
+    await tt.open({ state: person({ active: { day: TODAY, in: 540 } }) });
+    await tt.click('#fix-day');
+    await tt.click('#day-kind-sick');
+    await elsewhere(stopped());
+    await tt.noDialog();
+    await tt.shows('#toast', /December 17.*changed in another window/);
+    const saved = await tt.saved();
+    assert.deepEqual(saved.days[TODAY], [{ in: 540, out: 600 }]);
+    assert.deepEqual(saved.marks, {});
+
+    // Opened again, it has the new hours, and marking the day keeps them.
+    await tt.click(`#day-${TODAY}`);
+    await tt.click('#day-kind-sick');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).days[TODAY], [{ in: 540, out: 600 }]);
+    assert.deepEqual((await tt.saved()).marks, { [TODAY]: 'sick' });
+  });
+
+  test('a change to anything else leaves the dialog and what was typed in it', async () => {
+    await tt.open({ state: person() });
+    await tt.click(`#day-${TUESDAY}`);
+    await tt.fill(startOf(1), '09:30');
+    await elsewhere({ name: 'Changed there', active: { day: TODAY, in: 590, since: 0 } });
+    await tt.submit();
+    await tt.noDialog();
+    const saved = await tt.saved();
+    assert.equal(saved.days[TUESDAY][0].in, 570);
+    assert.equal(saved.name, 'Changed there');
+    // The dialog is closed, so the next change has nothing to say.
+    await elsewhere({ days: {} });
+    assert.equal(await tt.text('#toast'), '');
+  });
+
+  test('when the other one answers when they left, this one stops asking', async () => {
+    await tt.open({ state: person({ active: { day: '2026-12-16', in: 1050 } }) });
+    await tt.until(() => document.querySelector('dialog[open] #left-at'));
+    await elsewhere({ active: null });
+    await tt.noDialog();
+    assert.equal((await tt.saved()).active, null);
   });
 });
 

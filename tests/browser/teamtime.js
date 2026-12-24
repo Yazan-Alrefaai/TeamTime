@@ -58,7 +58,7 @@ export const person = (changes = {}) => ({
 /** Start a server and a browser, and return the things a person can do in TeamTime. `root` is the app's folder. */
 export async function openTeamTime({ root = 'app' } = {}) {
   let server;
-  /** `files` replaces the contents of some files. */
+  /** `files` replaces the contents of some files. A promise makes the server wait for them. */
   const startServer = async (folder, files = {}, port = 0) => {
     server = fileServer(folder, BASE, (name, body) => files[name] ?? ALWAYS[name] ?? body);
     await new Promise((done) => { server.listen(port, 'localhost', done); });

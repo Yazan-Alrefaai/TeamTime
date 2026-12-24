@@ -173,7 +173,7 @@ export function guardDoubleClicks() {
 /**
  * Show a dialog with a form. `submit` runs on the main button and may return false to keep it open.
  * Focus goes back to where it was, even if that part of the page was redrawn meanwhile.
- * Returns `{ close }`.
+ * Returns `{ close, isOpen }`.
  */
 export function openDialog({ title, subtitle, body, submitLabel, submit, danger, secondary, oncancel }) {
   const returnTo = document.activeElement?.id;
@@ -216,7 +216,7 @@ export function openDialog({ title, subtitle, body, submitLabel, submit, danger,
   dialog.addEventListener('close', finish);
   document.body.append(dialog);
   dialog.showModal();
-  return { close };
+  return { close, isOpen: () => dialog.open };
 }
 
 /** Hand a file to the person: the share sheet on phones, a normal download elsewhere. */

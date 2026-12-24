@@ -64,6 +64,7 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 - **Forgot to stop?** Click **Edit today's hours** and type the time you left in the empty box after the start time. The clock stops at that time. TeamTime also asks what time you left when the clock has run for 12 hours, or 3 hours past the day's plan if that's later, and can suggest the time TeamTime was last open. The next day it asks again until you answer, and if you're already back at work, it can start today's clock at the same time. A clock left running for days counts as 24 hours at most until you answer.
 - **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for a few seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same. If you started the clock by mistake and the message is gone, click **Edit today's hours**, press the bin beside the running time and save.
 - **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too, including days you took earlier in the year, before you started counting: the page shows how many vacation days you've taken this year, how many are coming up and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year. You can do the same with days off of your own that repeat every year. **Put back** undoes that, also after the day. A holiday or a sick day inside your vacation doesn't use a vacation day. When you add days that are already off, or that have hours on them, TeamTime says so before you save. Days off that are over are under **Earlier**, and every day off you add stays on the page, whatever its year.
+- **Counting since:** your plan counts from this day on. You choose it on the first screen, and it's today unless you change it. If you started work earlier, choose an earlier day there or in **Settings**, then add the hours you worked since. Days before it say **Before you started**.
 - **Your rules:** your planned hours, vacation days a year, free hours a month and the holidays your office takes are in **Settings**.
 - **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
 - **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals.
@@ -86,6 +87,7 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 - Work that goes past midnight counts for the day you started. While the clock runs after midnight, the button to correct that day has its name, for example **Edit Wednesday's hours**.
 - Each weekday has planned hours, for example 10 hours on Sunday and 5 on Saturday. A day off removes that day's planned hours, so a week with a holiday needs fewer hours. Half a day off removes half of them.
 - **Ahead of plan** and **behind plan** compare your hours with the plan for the days that are over. Today only counts once you've worked more than today's plan, so you're never "behind" just because the day isn't over yet. The same goes for a night shift that is still running after midnight.
+- Days before **Counting since** in **Settings** have no planned hours, unless you add hours to them.
 - If you change your planned hours in **Settings**, the new hours start today. Days before keep the plan they were worked under. For a change that began earlier, or one that is still to come, such as Ramadan hours or a new contract, choose **Change from another day**. Changes still to come are listed there, and you can edit or remove them.
 - **Vacation days:** a vacation uses one of your vacation days only on a day with planned hours, and half a day uses half of one. Holidays, sick days and days you don't work cost nothing. Vacation planned for later in the year counts as soon as you add it, so you always see what's left. Each calendar year starts again from the full number: from October the page reminds you of that, and in January and February it still shows how many you took last year. Vacation booked for next year is counted in a box of its own. If your company lets you carry days over, raise the number in **Settings** and set it back the next January. A change counts for the whole year you make it in, and earlier years keep their number.
 - **Free hours:** each month you can be short by your free hours, for example by leaving early, and still be on plan. They only cover being behind, so being ahead doesn't use them, and they don't carry over to the next month. They count for the whole month, so a week can show you behind while the month is on plan. If you change them, earlier months keep the free hours they had.
@@ -95,7 +97,7 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 - TeamTime saves everything in your browser, on your computer. There are no accounts, and nothing is sent to your team lead or anyone else. TeamTime only downloads the app itself and the team settings.
 - Nothing syncs between computers or browsers. Use TeamTime on one computer, in one browser.
 - **Save a backup** (**Settings > Save backup**) every few weeks. Always save one before you change computers or browsers, or clear your browser's data, because clearing it deletes TeamTime's hours too. TeamTime reminds you when your last backup is more than 30 days old.
-- **To move to another computer:** save a backup on the old one, install TeamTime on the new one, then choose **Restore backup**. It's on the first screen and in Settings.
+- **To move to another computer:** save a backup on the old one, install TeamTime on the new one, then choose **Restore backup**. It's on the first screen and in Settings. If there are hours on the new one already, TeamTime first shows whose backup it is and when it was saved, and offers **Undo** for a few seconds afterwards.
 
 ## Using TeamTime at another company
 
@@ -181,6 +183,8 @@ National days aren't included. Add them to `holidays`:
 
 `everyYear` takes a month and a day, and `"days": 2` makes it longer than one day. `from` and `to` are for dates that happen once. For a single day, leave out `to`.
 
+Someone who sets up TeamTime while `team.json` can't be loaded, for example on a poor connection, sees a message with a **Try again** button.
+
 **To edit it on github.com:** open `app/team.json`, click the pencil icon, make your change and click **Commit changes**. The tests check the file first. If there's a mistake, the **Actions** tab shows a red ✗ with the problem, and nothing is published until you fix it. People get the new settings the next time they open TeamTime with internet.
 
 ## Development
@@ -233,6 +237,8 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف.
 
+**العدّ منذ:** تُحسب خطتك من هذا اليوم فصاعدًا. تختاره عند الإعداد أول مرة، وهو تاريخ اليوم ما لم تغيّره. وإذا بدأت العمل قبل ذلك فاختر يومًا أسبق، عند الإعداد أو لاحقًا من «الإعدادات»، ثم أضف ساعات تلك الأيام.
+
 **الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، حتى لو وقعت داخل إجازتك، وتعرض صفحة «العطل» ما أخذته وما هو قادم وما تبقى لك، ولها خانة للسنة القادمة إن حجزت فيها إجازة. ويبدأ العدّ من جديد كل سنة. وتجد العطل التي انتهت تحت «العطل السابقة»، ويعيد زر «إعادة» عطلة تخطّيتها حتى بعد مرور يومها. وإذا أضفت أيامًا فيها عطلة أو ساعات مسجّلة من قبل، نبّهك TeamTime قبل الحفظ. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي. وإذا غيّرت أيًّا منهما، تبقى السنوات والأشهر السابقة كما كانت.
 
 **لأي شركة:** يضبط كل شخص ساعاته وإجازاته والعطل التي يأخذها مكتبه من «الإعدادات». وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام». وإن عملت فيها في أحد الأعوام، فافتحها وتخطَّها في ذلك العام.
@@ -241,4 +247,4 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. وتظهر تحت الرابط العطل التي سترسلها معه. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
 
-**بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة».
+**بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة». وإذا كانت فيه ساعات من قبل، يعرض TeamTime أولًا صاحب النسخة وتاريخ حفظها، ثم يمكنك «التراجع» لبضع ثوانٍ.

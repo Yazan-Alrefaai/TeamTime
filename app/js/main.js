@@ -1,17 +1,17 @@
 // Starts the app and connects the saved data to the screens.
 
-import { dayOf, minuteOf } from './dates.js';
+import { dayOf, minuteOf, yearOf } from './dates.js';
 import { createClock } from './clock.js';
 import { openDay, openDayOff, openForgotten, openPlan, openRules } from './dialogs.js';
 import { finish, GAP, looksForgotten, planOn } from './hours.js';
-import { setupScreen } from './setup.js';
+import { setupScreen, teamNotice } from './setup.js';
 import { dueReminder } from './reminders.js';
 import { holidayEntries, holidayNames, readRules, rulesInLink } from './rules.js';
-import { createStore, fillNewRules, fromBackup, newState, toBackup } from './store.js';
+import { createStore, fillNewRules, fromBackup, KEY, newState, toBackup } from './store.js';
 import { DEFAULT_TEAM, readTeam } from './team.js';
-import { guardDoubleClicks, h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
+import { button, guardDoubleClicks, h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
 import { daysOffView, monthView, settingsView, weekView } from './views.js';
-import { countDays, dayOffName, duration, fullDay, setLanguage, t, timeOfDay, weekdayName } from './words.js';
+import { countDays, dateRange, dayOffName, duration, fullDay, setLanguage, t, timeOfDay, weekdayName } from './words.js';
 import { monthWorkbook } from './xlsx.js';
 
 const TEAM_KEY = 'teamtime:team';
@@ -39,7 +39,12 @@ function openStorage() {
     storage.removeItem('teamtime:check');
     return storage;
   } catch {
-    return null;
+    try {
+      // Nothing fits in a full storage any more, but the hours in it can still be seen and saved in a backup.
+      return window.localStorage.getItem(KEY) === null ? null : window.localStorage;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -59,6 +64,7 @@ function run(storage) {
   let shownMinute = 0;
   let lastToggle = 0;
   let snoozed = false;
+  let dismissed = false; // The install offer
   let nextPart = null;
 
   /** Run something that saves. Returns false, with a message on screen, if the browser couldn't store it. */
@@ -74,6 +80,37 @@ function run(storage) {
     }
   }
   const undoTo = (before) => ({ id: 'undo', label: t('undo'), run: () => { if (saving(() => store.replace(before))) redrawSettings(); } });
+
+  // A dialog about a day has the hours it opened with, and saving it would put those back over newer ones.
+
+  let dayDialog = null;
+
+  /** Everything recorded for a day, to see whether it has changed. */
+  function recordOf(day) {
+    const { days, marks, halfDays, active } = store.state ?? {};
+    return JSON.stringify([days?.[day], marks?.[day], Boolean(halfDays?.includes(day)), active?.day === day && active]);
+  }
+
+  /** Another window has saved something. Close the dialog if that was about its day. */
+  function closeOldDialog() {
+    if (!dayDialog?.dialog.isOpen() || recordOf(dayDialog.day) === dayDialog.was) return;
+    dayDialog.dialog.close();
+    toast(t('dayChanged', { day: fullDay(dayDialog.day) }));
+  }
+
+  /** Whose backup it is, when it was saved and how far its hours go, so nobody picks the wrong file. */
+  function aboutBackup({ name, days, lastBackup }) {
+    const date = (day) => dateRange(day, day, yearOf(dayOf(Date.now())));
+    const recorded = Object.keys(days).filter((day) => days[day].length).sort();
+    const row = (label, value) => [h('dt', {}, label), h('dd', {}, value)];
+    return h(
+      'dl',
+      { class: 'rules' },
+      name && row(t('nameLabel'), name),
+      lastBackup && row(t('savedOn'), date(dayOf(lastBackup))),
+      row(t('hoursTitle'), recorded.length ? t('backupHours', { days: countDays(recorded.length), day: date(recorded.at(-1)) }) : t('noHours')),
+    );
+  }
 
   const app = {
     get state() { return store.state; },
@@ -103,7 +140,7 @@ function run(storage) {
     },
     /** Open the next page at one of its parts instead of at the top. */
     showNext: (id) => { nextPart = id; },
-    openDay: (day) => openDay(app, day),
+    openDay: (day) => { dayDialog = { day, was: recordOf(day), dialog: openDay(app, day) }; },
     openDayOff: (entry) => openDayOff(app, entry),
     openPlan: (plan) => openPlan(app, plan),
 
@@ -166,8 +203,16 @@ function run(storage) {
       const now = Date.now();
       const text = toBackup({ ...store.state, lastBackup: now }, new Date(now).toISOString());
       if (await saveFile(`TeamTime-backup-${dayOf(now)}.json`, 'application/json', text)) {
-        app.update((s) => { s.lastBackup = now; });
+        let said = 'backupSaved';
+        try {
+          store.update((s) => { s.lastBackup = now; });
+        } catch (error) {
+          // The file is safe. Only its date couldn't be noted here.
+          console.warn(error);
+          said = 'backupSavedOnly';
+        }
         render();
+        toast(t(said));
       }
     },
     async chooseBackup() {
@@ -183,10 +228,11 @@ function run(storage) {
       }
       restored.lang ??= draft?.lang ?? deviceLanguage();
       const apply = () => {
+        const before = store.state;
         const ok = saving(() => store.replace(restored));
         if (ok) {
           render();
-          toast(t('restored'));
+          toast(t('restored'), before && undoTo(before));
           // A backup from before vacation days and free hours gets the team's values.
           loadTeam();
         }
@@ -196,7 +242,7 @@ function run(storage) {
       else {
         openDialog({
           title: t('restoreTitle'),
-          body: h('p', {}, t('restoreBody', { days: countDays(Object.keys(restored.days).length) })),
+          body: [aboutBackup(restored), h('p', {}, t('restoreBody'))],
           submitLabel: t('replace'),
           danger: true,
           submit: apply,
@@ -224,7 +270,7 @@ function run(storage) {
     },
     /** How to install in Safari, which has no button for it. */
     installSteps: () => t(touchApple ? 'safariIos' : 'safariMac'),
-    installDismissed: () => storage.getItem(DISMISSED_KEY) !== null,
+    installDismissed: () => dismissed || storage.getItem(DISMISSED_KEY) !== null,
     async install() {
       const prompt = app.installPrompt;
       app.installPrompt = null;
@@ -232,7 +278,12 @@ function run(storage) {
       app.showInstallOffer();
     },
     dismissInstall() {
-      storage.setItem(DISMISSED_KEY, '1');
+      dismissed = true;
+      try {
+        storage.setItem(DISMISSED_KEY, '1');
+      } catch {
+        // Then it stays away until TeamTime is opened again.
+      }
       app.showInstallOffer();
     },
 
@@ -249,14 +300,15 @@ function run(storage) {
       }
       try {
         if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked.');
+        if (!saving(() => storage.setItem(REMINDERS_KEY, '{}'))) return false;
         // Also shows right away if the computer itself is hiding notifications.
         notify(t('remindersOn'), t('remindersSample'), 'sample');
       } catch (error) {
         console.warn(error);
+        storage.removeItem(REMINDERS_KEY);
         toast(t('remindersBlocked'));
         return false;
       }
-      storage.setItem(REMINDERS_KEY, '{}');
       return true;
     },
   };
@@ -357,6 +409,52 @@ function run(storage) {
     return state;
   }
 
+  // The team's settings can also come late, or not at all, while a new person is already at setup.
+
+  let teamKnown = false; // Until then, app.team is only a general start.
+  let draftBefore = null; // The draft as it was before the person changed anything.
+  let draftLacksTeam = false;
+
+  const contents = (state) => JSON.stringify({ ...state, lang: null });
+  const teamState = () => (draftLacksTeam ? (teamKnown ? 'arrived' : 'missing') : null);
+  const teamActions = {
+    async retryTeam() {
+      if (!await loadTeam()) toast(t('teamStillMissing'));
+    },
+    /** Start again from the team's settings, with the language and name already given. */
+    useTeam() {
+      const { lang, name } = draft;
+      newDraft();
+      Object.assign(draft, { lang, name });
+      build();
+      document.querySelector('.plan select').focus({ preventScroll: true });
+    },
+  };
+
+  function newDraft() {
+    const rules = rulesForSetup();
+    draft = startDraft(rules);
+    draftBefore = contents(draft);
+    draftLacksTeam = !rules && !teamKnown;
+  }
+
+  /** Fill in the team's settings that just arrived, but only offer them to someone who has already chosen something. */
+  function showTeamInSetup() {
+    if (!draft || rulesForSetup()) return;
+    if (contents(draft) !== draftBefore) {
+      // Only the notice, because redrawing the form would disturb someone who is typing.
+      const notice = document.getElementById('team-notice');
+      const onButton = notice.contains(document.activeElement);
+      notice.replaceWith(teamNotice(teamState(), teamActions));
+      if (onButton) document.getElementById('team-button').focus({ preventScroll: true });
+    } else if (draftLacksTeam || contents(startDraft(null)) !== draftBefore) {
+      const { lang } = draft;
+      newDraft();
+      draft.lang = lang;
+      refocus(build);
+    }
+  }
+
   /** A link that arrives while TeamTime is already open. */
   function openLink(hash) {
     const rules = takeLink(hash);
@@ -376,7 +474,7 @@ function run(storage) {
       Object.assign(app, { tab: 'week', weekDay: null, monthDay: null });
       if (VIEWS[location.hash.slice(1)]) history.replaceState(null, '', location.pathname + location.search);
       const rules = rulesForSetup();
-      draft ??= startDraft(rules);
+      if (!draft) newDraft();
       applyLanguage(draft.lang);
       root.dataset.tab = 'setup';
       root.removeAttribute('data-compact');
@@ -385,6 +483,8 @@ function run(storage) {
       root.replaceChildren(...setupScreen(draft, {
         damaged: store.damaged,
         fromLink: rules && { holidays: holidayNames(draft.daysOff) },
+        team: teamState(),
+        ...teamActions,
         installSteps: app.canInstall() && !app.installPrompt ? app.installSteps() : null,
         begin: (state) => {
           if (!saving(() => store.replace(state))) return;
@@ -462,12 +562,13 @@ function run(storage) {
   function showChanges() {
     redrawAfter = pressed;
     if (pressed) return;
-    if (app.tab !== 'settings') render();
-    else if (clock && (outOfDate || dayOf(Date.now()) !== drawnOn)) {
+    if (!clock) showTeamInSetup();
+    else if (app.tab !== 'settings') render();
+    else if (outOfDate || dayOf(Date.now()) !== drawnOn) {
       const typing = halfTyped();
       if (typing) renderAround(typing);
       else render();
-    } else if (clock) {
+    } else {
       app.now = Date.now();
       clock.refresh();
       showBadge();
@@ -531,7 +632,8 @@ function run(storage) {
 
   function askForgotten() {
     if (document.querySelector('dialog[open]')) return;
-    openForgotten(app, { oncancel: () => { snoozed = true; } });
+    const { day } = store.state.active;
+    dayDialog = { day, was: recordOf(day), dialog: openForgotten(app, { oncancel: () => { snoozed = true; } }) };
   }
 
   function tick() {
@@ -552,6 +654,7 @@ function run(storage) {
 
   // The team's shared settings
 
+  /** Returns false if they couldn't be loaded. */
   async function loadTeam() {
     try {
       const response = await fetch('team.json', { cache: 'no-cache' });
@@ -560,7 +663,12 @@ function run(storage) {
       const { team, problems } = readTeam(raw);
       for (const problem of problems) console.warn(`team.json: ${problem}`);
       app.team = team;
-      storage.setItem(TEAM_KEY, JSON.stringify(raw));
+      teamKnown = true;
+      try {
+        storage.setItem(TEAM_KEY, JSON.stringify(raw));
+      } catch {
+        // Only a copy for when there is no connection.
+      }
       // Only from a team.json fetched just now: the copy saved earlier can be older than these settings.
       const s = store.state;
       if (s && (s.vacationDays === undefined || s.freeMinutes === undefined)) {
@@ -571,15 +679,24 @@ function run(storage) {
         }
       }
       showChanges();
+      return true;
     } catch (error) {
       console.warn('Using the last known team settings.', error);
+      return false;
     }
   }
 
   async function begin() {
     store.open();
     const known = storage.getItem(TEAM_KEY);
-    if (known) app.team = readTeam(JSON.parse(known)).team;
+    if (known) {
+      try {
+        app.team = readTeam(JSON.parse(known)).team;
+        teamKnown = true;
+      } catch (error) {
+        console.warn('The saved copy of the team settings can’t be read.', error);
+      }
+    }
     const loading = loadTeam();
     let startHash = location.hash;
     const link = takeLink(startHash);
@@ -619,6 +736,7 @@ function run(storage) {
     // Undo would also take back what the other window just did.
     if (!store.reload(e.key)) return;
     hideToast();
+    closeOldDialog();
     redrawSettings();
   });
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -641,32 +759,60 @@ function run(storage) {
     tick();
     loadTeam();
   });
-  begin();
+  begin().catch((error) => {
+    console.error(error);
+    clock = null;
+    delete root.dataset.tab;
+    root.replaceChildren(h(
+      'main',
+      { class: 'view' },
+      h('h1', {}, 'TeamTime'),
+      h('p', {}, t('startFailed')),
+      h('div', { class: 'buttons' }, button(t('reload'), () => location.reload(), { cls: 'btn-main', id: 'reload' })),
+    ));
+  });
 }
 
 /** Keep a copy of the app for use offline, and offer new versions when they are ready. */
 async function keepOffline() {
   if (version === 'dev' || !('serviceWorker' in navigator)) return;
-  const registration = await navigator.serviceWorker.register('sw.js');
-  const offer = (worker) => toast(t('updateReady'), {
+  let registration;
+  let asked = false; // Someone pressed Reload in this window.
+  let switched = false; // Someone did in another window, so this one still shows the old version.
+  const offer = () => toast(t('updateReady'), {
     label: t('reload'),
     run: () => {
-      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-      worker.postMessage('activate');
+      const { waiting } = registration;
+      if (!waiting) {
+        location.reload();
+        return;
+      }
+      asked = true;
+      waiting.postMessage('activate');
     },
   }, { stay: true });
   const isUpdate = () => Boolean(navigator.serviceWorker.controller);
-  if (registration.waiting && isUpdate()) offer(registration.waiting);
+  let controlled = isUpdate();
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (asked) location.reload();
+    else if (controlled) {
+      switched = true;
+      offer();
+    }
+    controlled = true; // The first time is only the first visit.
+  });
+  registration = await navigator.serviceWorker.register('sw.js');
+  if (registration.waiting && isUpdate()) offer();
   registration.addEventListener('updatefound', () => {
     const worker = registration.installing;
     worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed' && isUpdate()) offer(worker);
+      if (worker.state === 'installed' && isUpdate()) offer();
     });
   });
   // Any later message replaces the offer, so it comes back whenever the app is in front again.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (registration.waiting && isUpdate()) offer(registration.waiting);
+    if (switched || (registration.waiting && isUpdate())) offer();
     registration.update().catch(() => {});
   });
 }
