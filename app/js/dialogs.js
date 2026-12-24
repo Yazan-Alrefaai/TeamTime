@@ -2,7 +2,7 @@
 
 import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay } from './daysoff.js';
-import { DAY_MINUTES, elapsed, entryProblems, isVeryLong, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
+import { DAY_MINUTES, elapsed, entryProblems, isVeryLong, likelyEnd, planBeside, planOn, toEntry, usualStart } from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
 import { button, choice, field, h, icon, openDialog, toast } from './ui.js';
@@ -126,6 +126,12 @@ export function openDay(app, day) {
 
   const planned = planOn(state.plans, day);
 
+  // Going home ill at noon, or a free afternoon.
+  const half = h('input', { type: 'checkbox', id: 'half-day', checked: Boolean(state.halfDays?.includes(day)) });
+  const halfLine = h('label', { class: 'check' }, half, h('span', {}, t('halfDay')));
+  const canBeHalf = () => planned > 0 && (kind === 'vacation' || kind === 'sick');
+  halfLine.hidden = !canBeHalf();
+
   /** A day nobody recorded is one click: the person's usual start, for as long as the day's plan. */
   function usualHours() {
     const start = usualStart(state, day);
@@ -190,7 +196,10 @@ export function openDay(app, day) {
       else delete s.days[day];
       if (stopped || discarded) s.active = null;
       else if (s.active && active && activeIn !== active.in) Object.assign(s.active, { in: activeIn, since: msAt(day, activeIn) });
-      if (kind === usualKind) delete s.marks[day];
+      const isHalf = canBeHalf() && half.checked;
+      s.halfDays = (s.halfDays ?? []).filter((d) => d !== day);
+      if (isHalf) s.halfDays.push(day);
+      if (kind === usualKind && !isHalf) delete s.marks[day];
       else s.marks[day] = kind;
     });
   }
@@ -209,7 +218,11 @@ export function openDay(app, day) {
       choice('day-kind', t('dayIs'), [
         ['work', t('normalDay')],
         ...['holiday', 'vacation', 'sick'].map((k) => [k, kindLabel(k), k]),
-      ], kind, (value) => { kind = value; }),
+      ], kind, (value) => {
+        kind = value;
+        halfLine.hidden = !canBeHalf();
+      }),
+      halfLine,
     ],
     submitLabel: t('save'),
     submit,
@@ -281,8 +294,8 @@ export function openForgotten(app, { oncancel }) {
   const { active } = state;
   const now = Date.now();
   const earlier = (state.days[active.day] ?? []).reduce((sum, e) => sum + e.out - e.in, 0);
-  const isOff = daysOffByDay(state, team, active.day, active.day).has(active.day);
-  const remaining = isOff ? 0 : planOn(state.plans, active.day) - earlier;
+  const off = daysOffByDay(state, team, active.day, active.day).get(active.day);
+  const remaining = planBeside(off, planOn(state.plans, active.day)) - earlier;
   const input = h('input', { type: 'time', id: 'left-at', value: toClock(likelyEnd(active, remaining, now)) });
   const result = h('p', { class: 'note' });
   const error = h('p', { class: 'error', role: 'alert' });

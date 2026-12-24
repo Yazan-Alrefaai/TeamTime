@@ -85,6 +85,18 @@ test('working on a day off counts as extra', () => {
   assert.equal(days[1].worked - days[1].target, 2 * H);
 });
 
+test('half a day off takes half of the day’s plan, and hours over the rest are extra', () => {
+  const state = stateWith({ marks: { [day(1)]: 'vacation', [day(2)]: 'sick' }, halfDays: [day(1), day(2)], days: { [day(1)]: [entry(9, 13)] } });
+  const days = week(state, msAt(day(8), 0));
+  assert.deepEqual([days[1].target, days[1].saved, days[1].off.kind], [3.5 * H, 3.5 * H, 'vacation']);
+  assert.equal(dayBalance(days[1], day(8)), 0.5 * H);
+  assert.deepEqual([days[2].target, days[2].saved], [3 * H, 3 * H]);
+  // Whole minutes, also for a plan of 5h 15m.
+  state.plans[0].minutes = Array(7).fill(315);
+  const [, odd] = week(state, msAt(day(8), 0));
+  assert.deepEqual([odd.target, odd.saved], [157, 158]);
+});
+
 test('the month target adds up each planned day and is not four weeks of 40', () => {
   const { from, to } = monthRange('2026-12-10');
   const state = stateWith({ marks: { '2026-12-25': 'holiday', '2026-12-27': 'holiday' } });

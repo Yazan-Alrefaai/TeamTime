@@ -426,6 +426,60 @@ describe('correcting a day', () => {
     assert.match(await tt.text('.allowance'), /\b9\b/, 'nine of ten days are left');
   });
 
+  test('half a day of vacation takes half the plan and half a vacation day', async () => {
+    const state = person({ marks: { [TUESDAY]: 'sick' } });
+    state.days[TUESDAY] = [{ in: 540, out: 780 }];
+    await tt.open({ state });
+    const before = await tt.saved();
+    await tt.click(`#day-${TUESDAY}`);
+    await tt.click('#day-kind-work');
+    assert.equal(await tt.run(() => document.getElementById('half-day').checkVisibility()), false);
+    await tt.click('#day-kind-vacation');
+    await tt.click('#half-day');
+    await tt.submit();
+    await tt.noDialog();
+    let saved = await tt.saved();
+    assert.deepEqual([saved.marks, saved.halfDays], [{ [TUESDAY]: 'vacation' }, [TUESDAY]]);
+    assert.match(await tt.text(`#day-${TUESDAY}`), /Half-day vacation 4h of 4h$/);
+    // The building has its half of the floors.
+    assert.ok(await tt.has(`#lot-${TUESDAY} .tower`));
+    await tt.toTab('daysOff');
+    assert.match(await tt.text('.allowance'), /9\.5 of 10 days 0\.5 taken, 0 coming up/);
+    assert.deepEqual(await tt.run(() => [...document.querySelectorAll('.allowance-days span')].slice(-2).map((el) => el.dataset.day)), ['left', 'taken']);
+    await undo();
+    assert.deepEqual(await tt.saved(), before);
+
+    // It is still half when the day is opened again, and a normal day has no half.
+    await tt.open({ state: saved });
+    await tt.click(`#day-${TUESDAY}`);
+    assert.equal(await tt.run(() => document.getElementById('half-day').checked), true);
+    await tt.click('#day-kind-work');
+    await tt.submit();
+    await tt.noDialog();
+    saved = await tt.saved();
+    assert.deepEqual([saved.marks, saved.halfDays], [{}, undefined]);
+  });
+
+  test('one day of a vacation can be only half', async () => {
+    const trip = { id: 'a', name: 'Trip', kind: 'vacation', from: '2026-12-20', to: '2026-12-22', yearly: false };
+    await tt.open({ state: person({ daysOff: [trip] }), tab: 'month' });
+    await tt.click('#cell-2026-12-21');
+    await tt.click('#half-day');
+    await tt.submit();
+    await tt.noDialog();
+    const saved = await tt.saved();
+    assert.deepEqual([saved.marks, saved.halfDays], [{ '2026-12-21': 'vacation' }, ['2026-12-21']]);
+    await tt.toTab('daysOff');
+    assert.match(await tt.text('.allowance'), /7\.5 of 10 days/);
+  });
+
+  test('after half a day off, a forgotten clock suggests the end of the other half', async () => {
+    const wednesday = '2026-12-16';
+    await tt.open({ state: person({ active: { day: wednesday, in: 540 }, days: {}, marks: { [wednesday]: 'sick' }, halfDays: [wednesday] }) });
+    await tt.until(() => document.querySelector('dialog[open] #left-at'));
+    assert.equal(await tt.run(() => document.getElementById('left-at').value), '13:00');
+  });
+
   test('Escape closes the dialog, changes nothing and goes back to the same row', async () => {
     const state = person();
     await tt.open({ state });

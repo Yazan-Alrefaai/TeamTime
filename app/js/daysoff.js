@@ -118,7 +118,7 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   }
   for (const d of state.daysOff) if (!d.yearly) add({ ...d, key: `own:${d.id}`, source: 'own' });
   for (const [day, kind] of Object.entries(state.marks)) {
-    if (kind !== 'work') add({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day });
+    if (kind !== 'work') add({ key: `mark:${day}`, source: 'mark', kind, half: Boolean(state.halfDays?.includes(day)), from: day, to: day });
   }
   return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }

@@ -16,6 +16,12 @@ export function changePlan(plans, from, minutes) {
   return [...plans.filter((p) => p.from < from), { from, minutes }];
 }
 
+/** The part of a day's plan that is left to work with this day off, or with none. Half a day off leaves half. */
+export function planBeside(off, plan) {
+  if (!off) return plan;
+  return off.half ? Math.floor(plan / 2) : 0;
+}
+
 export const elapsed = (active, now) => Math.max(0, Math.floor((now - active.since) / 60_000));
 
 /**
@@ -35,8 +41,8 @@ export function daysIn(state, team, from, to, now) {
     return {
       day, entries, running, worked, plan,
       off: dayOff,
-      target: expected && !dayOff ? plan : 0,
-      saved: expected && dayOff ? plan : 0,
+      target: expected ? planBeside(dayOff, plan) : 0,
+      saved: expected ? plan - planBeside(dayOff, plan) : 0,
     };
   });
 }
@@ -90,12 +96,12 @@ export function usualStart(state, except) {
 
 /**
  * Vacation days used in a calendar year, up to a day or to its end: days that end up as the person's vacation and
- * would have been workdays. A vacation over a festival, a sick day or a day with no planned hours costs nothing.
+ * would have been workdays. Half a day of vacation uses half a day. A vacation over a festival, a sick day or a day with no planned hours costs nothing.
  */
 export function vacationDaysUsed(state, team, year, until = makeDay(year, 12, 31)) {
   let used = 0;
   for (const [day, off] of daysOffByDay(state, team, makeDay(year, 1, 1), until)) {
-    if (off.kind === 'vacation' && planOn(state.plans, day) > 0) used += 1;
+    if (off.kind === 'vacation' && planOn(state.plans, day) > 0) used += off.half ? 0.5 : 1;
   }
   return used;
 }

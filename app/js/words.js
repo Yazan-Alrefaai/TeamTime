@@ -65,11 +65,15 @@ export function duration(minutes) {
 export const hoursMinutes = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 
 export const festivalName = (id) => STRINGS[lang].festivals[id];
-export const dayOffName = (off) => (off.festival ? festivalName(off.festival) : off.name || t(off.kind));
+export const dayOffName = (off) => {
+  if (off.half) return t(off.kind === 'sick' ? 'sickHalf' : 'vacationHalf');
+  return off.festival ? festivalName(off.festival) : off.name || t(off.kind);
+};
 
 /** A whole day in one sentence, for screen readers. */
 export function describeDay(d, today) {
   const day = fullDay(d.day);
+  if (d.off && d.target) return t('dayHalfOff', { day, name: dayOffName(d.off), h: duration(d.worked), target: duration(d.target) });
   if (d.off && !d.worked) return t('dayOffLabel', { day, name: dayOffName(d.off) });
   if (d.target && d.day > today) return t('dayPlanned', { day, h: duration(d.target) });
   if (d.target) return t('dayWorked', { day, h: duration(d.worked), target: duration(d.target) });

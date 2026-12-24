@@ -68,6 +68,11 @@ export function cleanState(raw) {
   check(vacationDays === undefined || isInt(vacationDays, 0, MAX_VACATION_DAYS), 'vacation days');
   check(freeMinutes === undefined || isInt(freeMinutes, 0, MAX_FREE_HOURS * 60), 'free hours');
 
+  // Also added later, and only there when it's needed. `marks` says what kind of day off each of them is.
+  const { halfDays = [] } = raw;
+  check(Array.isArray(halfDays) && halfDays.every(isDay), 'half days');
+  const halves = halfDays.filter((day) => ['vacation', 'sick'].includes(raw.marks?.[day]));
+
   const { active } = raw;
   check(active === null || (isObject(active) && isDay(active.day) && isInt(active.in, 0, DAY_MINUTES - 1)
     && Number.isFinite(active.since)), 'running clock');
@@ -100,6 +105,7 @@ export function cleanState(raw) {
       check(isDay(day) && ['work', ...KINDS].includes(kind), 'day marks');
       return kind;
     }),
+    ...(halves.length > 0 && { halfDays: halves }),
     daysOff: raw.daysOff.map(mendSpan).map((d) => {
       check(isSpan(d) && isText(d.id, 60) && isText(d.name, 80) && KINDS.includes(d.kind), 'days off');
       return { id: d.id, name: d.name, kind: d.kind, from: d.from, to: d.to, yearly: d.yearly === true };

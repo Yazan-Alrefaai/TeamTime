@@ -58,11 +58,11 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 
 - **Start work / Stop work** is the big button. You can close TeamTime while you work: the clock keeps counting.
 - **Week** shows each day's hours next to its plan. **Month** shows what you've worked, what's still to work and about how much that is a day, your free hours, and a calendar with a total for each week.
-- **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick). For today, click **Edit today's hours** under the big button.
+- **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick). If it was only half a day off, tick **Only half the day**. For today, click **Edit today's hours** under the big button.
 - **Forgot to start?** Press **Start work**, click **Edit today's hours** and change the start time to when you arrived. If you've already left, use **Add hours** there instead.
 - **Forgot a whole day?** Click it. Once TeamTime knows your hours from three days, it offers your usual start and that day's planned hours, for example **Use 9:00 AM – 5:00 PM, your usual hours**.
-- **Forgot to stop?** Click **Edit today's hours** and type the time you left in the empty box after the start time. The clock stops at that time. TeamTime also asks what time you left when the clock has run for 12 hours, or 3 hours past the day's plan if that's later, and can suggest the time TeamTime was last open. A clock left running for days counts as 24 hours at most until you answer.
-- **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for a few seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same.
+- **Forgot to stop?** Click **Edit today's hours** and type the time you left in the empty box after the start time. The clock stops at that time. TeamTime also asks what time you left when the clock has run for 12 hours, or 3 hours past the day's plan if that's later, and can suggest the time TeamTime was last open. If you're already back at work the next day, it can start today's clock at the same time. A clock left running for days counts as 24 hours at most until you answer.
+- **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for a few seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same. If you started the clock by mistake and the message is gone, click **Edit today's hours**, press the bin beside the running time and save.
 - **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too, including days you took earlier in the year, before you started counting: the page shows how many vacation days you've taken this year, how many are coming up and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
 - **Your rules:** your planned hours, vacation days a year, free hours a month and the holidays your office takes are in **Settings**.
 - **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
@@ -84,10 +84,10 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 
 - Time is counted in whole minutes.
 - Work that goes past midnight counts for the day you started.
-- Each weekday has planned hours, for example 10 hours on Sunday and 5 on Saturday. A day off removes that day's planned hours, so a week with a holiday needs fewer hours.
+- Each weekday has planned hours, for example 10 hours on Sunday and 5 on Saturday. A day off removes that day's planned hours, so a week with a holiday needs fewer hours. Half a day off removes half of them.
 - **Ahead of plan** and **behind plan** compare your hours with the plan for the days that are over. Today only counts once you've worked more than today's plan, so you're never "behind" just because the day isn't over yet.
 - If you change your planned hours, the change starts at the beginning of this week. Earlier weeks keep the old plan.
-- **Vacation days:** a vacation uses one of your vacation days only on a day with planned hours. Holidays, sick days and days you don't work cost nothing. Vacation planned for later in the year counts as soon as you add it, so you always see what's left. Each calendar year starts again from the full number. If your company lets you carry days over, raise the number in **Settings** for that year.
+- **Vacation days:** a vacation uses one of your vacation days only on a day with planned hours, and half a day uses half of one. Holidays, sick days and days you don't work cost nothing. Vacation planned for later in the year counts as soon as you add it, so you always see what's left. Each calendar year starts again from the full number. If your company lets you carry days over, raise the number in **Settings** for that year.
 - **Free hours:** each month you can be short by your free hours, for example by leaving early, and still be on plan. They only cover being behind, so being ahead doesn't use them, and they don't carry over to the next month. They count for the whole month, so a week can show you behind while the month is on plan.
 
 ## Your hours stay on your computer
@@ -225,7 +225,9 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العدّاد عنده. وإذا نسيت يومًا كاملًا، فاختره من صفحة «الأسبوع» أو «الشهر»، وسيقترح عليك TeamTime ساعاتك المعتادة بعد أن يعرفها من ثلاثة أيام.
 
-**أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك.
+**نصف يوم إجازة:** اختر اليوم، ثم «إجازة» أو «إجازة مرضية»، وفعّل «نصف اليوم فقط». يبقى نصف ساعات ذلك اليوم المخططة، ويُحسب نصف يوم من إجازتك السنوية (ولا تُحسب الإجازة المرضية).
+
+**أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك. وإذا بدأ العدّاد بالخطأ واختفت الرسالة، فاضغط «تعديل ساعات اليوم»، ثم أيقونة الحذف بجانب الوقت المستمر، ثم «حفظ».
 
 **التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف.
 

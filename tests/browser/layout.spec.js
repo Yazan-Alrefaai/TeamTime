@@ -35,7 +35,8 @@ function extreme(lang) {
     startDate: '2026-12-01',
     plans: [{ from: '2026-11-29', minutes: Array(7).fill(765) }],
     days,
-    marks: { '2026-12-09': 'sick' },
+    marks: { '2026-12-09': 'sick', '2026-12-18': 'sick' },
+    halfDays: ['2026-12-18'],
     daysOff: ['vacation', 'holiday', 'sick'].map((kind, i) => ({ id: kind, name: long, kind, from: addDays('2026-12-20', i * 2), to: addDays('2026-12-21', i * 2), yearly: false })),
     vacationDays: 60,
     active: { day: '2026-12-17', in: 1 },
@@ -152,6 +153,7 @@ for (const [lang, language] of [['en', 'English'], ['ar', 'Arabic']]) {
 
     for (const [name, state, tab, control] of [
       ['a day without hours', unrecorded, 'week', '#day-2026-12-15'],
+      ['half a day off', day({ marks: { '2026-12-15': 'vacation' }, halfDays: ['2026-12-15'] }), 'week', '#day-2026-12-15'],
       ['a day with six entries', extreme(lang), 'week', '#day-2026-12-14'],
       ['today, at work', extreme(lang), 'week', '#day-2026-12-17'],
       ['today, off work', day({ active: null }), 'week', '#fix-day'],

@@ -46,7 +46,7 @@ function tipOf(d, today) {
 
 /** The minutes a day's building has windows for: planned ones, and extra ones above the roof line. */
 function sizeOf(d) {
-  const planned = d.off ? 0 : d.plan;
+  const planned = d.off ? d.target : d.plan;
   const extra = Math.max(0, d.worked - planned);
   // While the clock runs, the window being worked on now needs a place, even on the hour.
   return { planned, extra, extraRoom: extra && d.running ? extra + 1 : extra };
@@ -129,7 +129,7 @@ function park(off) {
 export function city(days, { today, onpick } = {}) {
   measure(days);
   return h('div', { class: 'city', role: 'group', 'aria-label': t('yourWeek') }, days.map((d) => {
-    const empty = !d.worked && !d.running && (d.off || !d.plan);
+    const empty = !d.worked && !d.running && (d.off ? !d.target : !d.plan);
     const inside = [
       empty ? park(d.off) : building(d),
       h('span', { class: 'lot-day', 'aria-hidden': 'true' }, h('span', {}, weekdayShort(d.day))),
