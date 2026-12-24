@@ -55,6 +55,21 @@ describe('starting out', () => {
     assert.equal(await tt.run(() => localStorage.getItem('teamtime:data')), '{"version":1,"name":');
     assert.equal(await tt.run(() => localStorage.getItem('teamtime:damaged')), '{"version":1,"name":');
   });
+
+  test('that message names the button to press, which is just below it, in both languages', async () => {
+    await tt.open({ storage: { 'teamtime:data': '{"version":1,"name":' } });
+    for (const lang of ['en', 'ar']) {
+      await tt.click(`#lang-${lang}`);
+      const { notice, name, gap } = await tt.run(() => {
+        const message = document.querySelector('.setup .notice');
+        const restore = document.getElementById('restore-backup');
+        return { notice: message.textContent, name: restore.textContent, gap: restore.getBoundingClientRect().top - message.getBoundingClientRect().bottom };
+      });
+      assert.ok(notice.includes(name), notice);
+      assert.doesNotMatch(notice, /bottom|أسفل/);
+      assert.ok(gap >= 0 && gap < 80, `the button is ${gap}px below the message`);
+    }
+  });
 });
 
 describe('the clock', () => {

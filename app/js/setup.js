@@ -46,7 +46,7 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, begin, res
           begin({ ...draft, name: draft.name.trim() });
         },
       },
-      damaged && h('div', { class: 'notice' }, h('p', {}, t('damaged'))),
+      damaged && h('div', { class: 'notice' }, h('p', {}, t('damaged', { button: t('haveBackup') }))),
       installSteps && h('div', { class: 'notice' }, h('p', {}, h('b', {}, t('installFirst')), ' ', t('installFirstSafari', { steps: installSteps }))),
       fromLink && h(
         'div',
