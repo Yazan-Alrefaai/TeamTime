@@ -102,6 +102,12 @@ function dayRow(app, d, today, longest) {
   ));
 }
 
+/** The clock is forgotten most in the first week, so that is when the page says that reminders exist. */
+function remindersHint(app, today) {
+  const isNew = app.state.startDate > addDays(today, -7);
+  return isNew && app.canRemind && !app.remindersOn() && h('p', { class: 'note', id: 'reminders-hint' }, t('remindersHint'), ' ', h('a', { href: '#settings', id: 'to-reminders', onclick: () => app.showNext('reminders-group') }, t('remindersChoose')));
+}
+
 export function weekView(app) {
   const { state, team, now } = app;
   const today = dayOf(now);
@@ -133,6 +139,7 @@ export function weekView(app) {
     ),
     total.saved > 0 && h('p', { class: 'note' }, t('savedWeek', { h: duration(total.saved) })),
     h('p', { class: 'note' }, t('chooseDay')),
+    from <= today && today <= to && remindersHint(app, today),
     installPlace(app, () => !app.installDismissed() && installOffer(app, app.dismissInstall)),
   );
 }
@@ -331,6 +338,12 @@ export function daysOffView(app) {
 
 // Settings
 
+/** The README, at the part for the people who use TeamTime. */
+const GUIDE = {
+  en: 'https://github.com/yazan-alrefaai/TeamTime#using-teamtime',
+  ar: 'https://github.com/yazan-alrefaai/TeamTime#بالعربية',
+};
+
 export function settingsView(app) {
   const { state } = app;
   const today = dayOf(app.now);
@@ -406,7 +419,7 @@ export function settingsView(app) {
     shareGroup(state, today),
     backupGroup(app, today),
     installPlace(app, () => installOffer(app)),
-    h('p', { class: 'note version' }, t('version', { v: app.version })),
+    h('p', { class: 'note version' }, t('version', { v: app.version }), ' · ', h('a', { href: GUIDE[state.lang] ?? GUIDE.en, id: 'guide', target: '_blank', rel: 'noopener' }, t('guide'))),
   );
 }
 
@@ -420,7 +433,7 @@ function remindersGroup(app) {
   });
   return h(
     'div',
-    { class: 'group' },
+    { class: 'group', id: 'reminders-group', tabindex: -1, 'aria-label': t('reminders') },
     h('h3', {}, t('reminders')),
     h('label', { class: 'check' }, tick, h('span', {}, t('remindMe'))),
     h('p', { class: 'note', id: 'reminders-note' }, t('remindNote')),

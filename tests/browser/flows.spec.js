@@ -2,6 +2,7 @@
 // The tests look at what was saved and at the controls' ids, so a new look doesn't break them.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { person, teamTime, TODAY } from './teamtime.js';
 
@@ -766,6 +767,54 @@ describe('in Arabic', () => {
     await tt.open({ state: arabic(), tab: await link(arabic()) });
     await tt.shows('#toast', /بالفعل/);
     assert.equal(await tt.has('dialog'), false);
+  });
+});
+
+describe('help', () => {
+  const guide = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+
+  test('the first screen says that hours stay on this computer', async () => {
+    await tt.open();
+    assert.equal(await tt.text('#name-note'), 'Your name and hours stay on this computer and are never sent to anyone.');
+  });
+
+  for (const lang of ['en', 'ar']) {
+    test(`Settings has a link to the part of the guide in the person’s language: ${lang}`, async () => {
+      await tt.open({ state: person({ lang }), tab: 'settings' });
+      const link = await tt.run(() => {
+        const { href, target, rel } = document.getElementById('guide');
+        return { href, target, rel };
+      });
+      const [page, part] = link.href.split('#');
+      assert.equal(page, 'https://github.com/yazan-alrefaai/TeamTime');
+      assert.deepEqual([link.target, link.rel], ['_blank', 'noopener']);
+      const headings = [...guide.matchAll(/^#+ (.+)$/gm)].map(([, title]) => title.toLowerCase().replaceAll(' ', '-'));
+      assert.ok(headings.includes(decodeURIComponent(part)), part);
+    });
+  }
+
+  test('in the first week the Week page says that reminders exist, until they are on', async () => {
+    await tt.open({ state: person() });
+    assert.match(await tt.text('#reminders-hint'), /Forget to start or stop/);
+    await tt.click('#step-back');
+    assert.equal(await tt.has('#reminders-hint'), false, 'only on this week');
+    await tt.click('#step-now');
+    await tt.click('#to-reminders');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'settings');
+    assert.equal(await tt.run(() => document.activeElement.id), 'reminders-group');
+    const { top, bottom } = await tt.run(() => document.getElementById('reminders').getBoundingClientRect().toJSON());
+    assert.ok(top > 50 && bottom < 900, `the tick box is at ${top}`);
+    await tt.click('#reminders');
+    await tt.until(() => document.getElementById('reminders').checked && globalThis.test.notes.length === 1);
+    await tt.toTab('week');
+    assert.equal(await tt.has('#reminders-hint'), false, 'on already');
+  });
+
+  test('after the first week, the Week page says nothing about reminders', async () => {
+    await tt.open({ state: person({ startDate: '2026-12-11' }) });
+    assert.ok(await tt.has('#reminders-hint'), 'the seventh day');
+    await tt.open({ state: person({ startDate: '2026-12-10' }) });
+    assert.equal(await tt.has('#reminders-hint'), false, 'a week later');
   });
 });
 

@@ -101,7 +101,7 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, begin, res
           else delete draft.festivals[id];
         }),
       ),
-      h('div', { class: 'group' }, field(t('nameOptional'), name)),
+      h('div', { class: 'group' }, field(t('nameOptional'), name, t('staysHere'))),
       // Everything above is filled in already, so the way on is always in view.
       h(
         'div',
