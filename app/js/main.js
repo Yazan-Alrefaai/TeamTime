@@ -1,6 +1,6 @@
 // Starts the app and connects the saved data to the screens.
 
-import { dayOf, minuteOf } from './dates.js';
+import { dayOf, minuteOf, yearOf } from './dates.js';
 import { createClock } from './clock.js';
 import { openDay, openDayOff, openForgotten, openRules } from './dialogs.js';
 import { finish, looksForgotten, planOn } from './hours.js';
@@ -11,7 +11,7 @@ import { createStore, fillNewRules, fromBackup, newState, toBackup } from './sto
 import { DEFAULT_TEAM, readTeam } from './team.js';
 import { guardDoubleClicks, h, hideToast, icon, openDialog, pickFile, saveFile, toast } from './ui.js';
 import { daysOffView, monthView, settingsView, weekView } from './views.js';
-import { countDays, dayOffName, duration, fullDay, setLanguage, t, timeOfDay, weekdayName } from './words.js';
+import { countDays, dateRange, dayOffName, duration, fullDay, setLanguage, t, timeOfDay, weekdayName } from './words.js';
 import { monthWorkbook } from './xlsx.js';
 
 const TEAM_KEY = 'teamtime:team';
@@ -74,6 +74,20 @@ function run(storage) {
     }
   }
   const undoTo = (before) => ({ id: 'undo', label: t('undo'), run: () => saving(() => store.replace(before)) });
+
+  /** Whose backup it is, when it was saved and how far its hours go, so nobody picks the wrong file. */
+  function aboutBackup({ name, days, lastBackup }) {
+    const date = (day) => dateRange(day, day, yearOf(dayOf(Date.now())));
+    const recorded = Object.keys(days).filter((day) => days[day].length).sort();
+    const row = (label, value) => [h('dt', {}, label), h('dd', {}, value)];
+    return h(
+      'dl',
+      { class: 'rules' },
+      name && row(t('nameLabel'), name),
+      lastBackup && row(t('savedOn'), date(dayOf(lastBackup))),
+      row(t('hoursTitle'), recorded.length ? t('backupHours', { days: countDays(recorded.length), day: date(recorded.at(-1)) }) : t('noHours')),
+    );
+  }
 
   const app = {
     get state() { return store.state; },
@@ -176,10 +190,12 @@ function run(storage) {
       }
       restored.lang ??= draft?.lang ?? deviceLanguage();
       const apply = () => {
+        const before = store.state;
         const ok = saving(() => store.replace(restored));
         if (ok) {
           render();
-          toast(t('restored'));
+          // Settings doesn't redraw on its own, and it has to show the old values again.
+          toast(t('restored'), before && { ...undoTo(before), run: () => { if (saving(() => store.replace(before))) render(); } });
           // A backup from before vacation days and free hours gets the team's values.
           loadTeam();
         }
@@ -189,7 +205,7 @@ function run(storage) {
       else {
         openDialog({
           title: t('restoreTitle'),
-          body: h('p', {}, t('restoreBody', { days: countDays(Object.keys(restored.days).length) })),
+          body: [aboutBackup(restored), h('p', {}, t('restoreBody'))],
           submitLabel: t('replace'),
           danger: true,
           submit: apply,

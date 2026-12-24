@@ -855,6 +855,37 @@ describe('settings', () => {
     assert.deepEqual(await tt.saved(), saved);
   });
 
+  test('restoring over other hours says whose backup it is and from when, and can be undone', async () => {
+    const lastBackup = new Date(2026, 10, 3, 12).getTime();
+    const backup = (changes) => JSON.stringify({ app: 'TeamTime', savedAt: '2026-11-03T10:00:00Z', data: person({ lastBackup, ...changes }) });
+    const choose = async (text) => {
+      await tt.run((content) => { globalThis.test.chosenFile = content; }, text);
+      await tt.click('#restore-backup');
+      await tt.until(() => document.querySelector('dialog[open]'));
+      return tt.text('dialog .dialog-body');
+    };
+    await tt.open({ state: person(), tab: 'settings' });
+    const before = await tt.saved();
+    const about = await choose(backup({ name: 'Rana', days: { '2026-11-01': [], '2026-11-02': [{ in: 540, out: 600 }] } }));
+    assert.match(about, /Rana/);
+    assert.match(about, /Saved November 3\b/);
+    assert.match(about, /1 day, up to November 2\b/);
+    await tt.submit();
+    await tt.noDialog();
+    assert.equal((await tt.saved()).name, 'Rana');
+    assert.equal(await tt.run(() => document.getElementById('name').value), 'Rana');
+
+    await undo();
+    assert.deepEqual(await tt.saved(), before);
+    assert.equal(await tt.run(() => document.getElementById('name').value), 'Sami', 'Settings shows it too');
+
+    // One without a name, a date or any hours.
+    assert.match(await choose(backup({ name: '', lastBackup: null, days: {} })), /^Hours No hours recorded It will replace/);
+    await tt.browser.press('Escape');
+    await tt.noDialog();
+    assert.deepEqual(await tt.saved(), before);
+  });
+
   test('a file that isn’t a backup changes nothing', async () => {
     await tt.open({ state: person(), tab: 'settings' });
     const before = await tt.saved();
