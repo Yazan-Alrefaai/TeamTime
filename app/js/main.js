@@ -64,6 +64,7 @@ function run(storage) {
   let shownMinute = 0;
   let lastToggle = 0;
   let snoozed = false;
+  let dismissed = false; // The install offer
   let nextPart = null;
 
   /** Run something that saves. Returns false, with a message on screen, if the browser couldn't store it. */
@@ -178,8 +179,16 @@ function run(storage) {
       const now = Date.now();
       const text = toBackup({ ...store.state, lastBackup: now }, new Date(now).toISOString());
       if (await saveFile(`TeamTime-backup-${dayOf(now)}.json`, 'application/json', text)) {
-        app.update((s) => { s.lastBackup = now; });
+        let said = 'backupSaved';
+        try {
+          store.update((s) => { s.lastBackup = now; });
+        } catch (error) {
+          // The file is safe. Only its date couldn't be noted here.
+          console.warn(error);
+          said = 'backupSavedOnly';
+        }
         render();
+        toast(t(said));
       }
     },
     async chooseBackup() {
@@ -237,7 +246,7 @@ function run(storage) {
     },
     /** How to install in Safari, which has no button for it. */
     installSteps: () => t(touchApple ? 'safariIos' : 'safariMac'),
-    installDismissed: () => storage.getItem(DISMISSED_KEY) !== null,
+    installDismissed: () => dismissed || storage.getItem(DISMISSED_KEY) !== null,
     async install() {
       const prompt = app.installPrompt;
       app.installPrompt = null;
@@ -245,7 +254,12 @@ function run(storage) {
       app.showInstallOffer();
     },
     dismissInstall() {
-      storage.setItem(DISMISSED_KEY, '1');
+      dismissed = true;
+      try {
+        storage.setItem(DISMISSED_KEY, '1');
+      } catch {
+        // Then it stays away until TeamTime is opened again.
+      }
       app.showInstallOffer();
     },
 
@@ -262,14 +276,15 @@ function run(storage) {
       }
       try {
         if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked.');
+        if (!saving(() => storage.setItem(REMINDERS_KEY, '{}'))) return false;
         // Also shows right away if the computer itself is hiding notifications.
         notify(t('remindersOn'), t('remindersSample'), 'sample');
       } catch (error) {
         console.warn(error);
+        storage.removeItem(REMINDERS_KEY);
         toast(t('remindersBlocked'));
         return false;
       }
-      storage.setItem(REMINDERS_KEY, '{}');
       return true;
     },
   };

@@ -192,6 +192,38 @@ describe('opening TeamTime when something in the storage is wrong', () => {
     assert.match(await tt.text('.total'), /30h 10m/);
   });
 
+  test('with a full storage, a backup still says it was saved', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.run(() => globalThis.test.breakStorage('full'));
+    await tt.click('#save-backup');
+    await tt.shows('#toast', /^Backup saved.*storage is full/);
+    const file = await tt.run(() => globalThis.test.files[0].text());
+    assert.deepEqual(JSON.parse(file).data.days, person().days);
+  });
+
+  test('with a full storage, the install offer can still be put away', async () => {
+    await tt.open({ state: person() });
+    await tt.run(() => {
+      localStorage.removeItem('teamtime:install-dismissed');
+      globalThis.test.breakStorage('full');
+      globalThis.test.canInstall();
+    });
+    await tt.click('#not-now');
+    assert.equal(await tt.has('#install'), false);
+    await tt.run(() => globalThis.test.canInstall());
+    assert.equal(await tt.has('#install'), false);
+  });
+
+  test('with a full storage, reminders stay off, and the message says why', async () => {
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.run(() => globalThis.test.breakStorage('full'));
+    await tt.click('#reminders');
+    await tt.shows('#toast', /^Couldn’t save/);
+    assert.equal(await tt.run(() => document.getElementById('reminders').checked), false);
+    assert.deepEqual(await tt.run(() => globalThis.test.notes), [], 'no notification says that they are on');
+    assert.match(await tt.run(() => globalThis.test.errors.splice(0).join()), /^console: .*storage is full/);
+  });
+
   test('if TeamTime can’t open, the page says that the hours are still there', async () => {
     await tt.open({ state: person() });
     await tt.run(() => {
@@ -907,6 +939,7 @@ describe('settings', () => {
     assert.equal(name, `TeamTime-backup-${TODAY}.json`);
     const saved = await tt.saved();
     assert.ok(saved.lastBackup);
+    assert.equal(await tt.text('#toast'), 'Backup saved.');
 
     await tt.click('#erase');
     await tt.submit();
