@@ -17,7 +17,9 @@ export function openDay(app, day) {
   const { state, team } = app;
   const now = Date.now();
   const isFuture = day > dayOf(now);
-  const active = state.active?.day === day ? state.active : null;
+  let active = state.active?.day === day ? state.active : null;
+  // The person threw the running clock away, because it was started by mistake.
+  let discarded = false;
   let activeStart = active && toClock(active.in);
   // Filled in only when the person forgot to stop: the clock then stops at that time.
   let activeEnd = '';
@@ -100,11 +102,24 @@ export function openDay(app, day) {
           h('span', { 'aria-hidden': 'true' }, '–'),
           activeRow.endInput,
           length,
+          h('button', {
+            type: 'button',
+            class: 'arrow',
+            id: 'remove-active',
+            'aria-label': t('remove'),
+            onclick: () => {
+              active = null;
+              discarded = true;
+              draw();
+              document.getElementById('add-hours').focus();
+            },
+          }, icon('trash')),
           activeRow.error,
         ),
         h('p', { class: 'note' }, t('stopEarlier')),
       );
     }
+    if (discarded) list.append(h('p', { class: 'note', role: 'status' }, t('clockRemoved')));
     addUp();
   }
   draw();
@@ -151,7 +166,7 @@ export function openDay(app, day) {
     // An end time on the running clock stops it then, and that time is checked like any other entry.
     const stopped = active && activeEnd ? toEntry(activeIn, fromClock(activeEnd)) : null;
     const checked = stopped ? [...entries, stopped] : entries;
-    const problems = entryProblems(stopped ? { ...state, active: null } : state, day, checked, now, activeIn ?? active?.in)
+    const problems = entryProblems(stopped || discarded ? { ...state, active: null } : state, day, checked, now, activeIn ?? active?.in)
       .map((p, i) => p ?? (isVeryLong(checked[i], planned) && !asked.some(isSame(checked[i])) ? 'veryLong' : null));
     const rowProblems = stopped ? problems.slice(0, -1) : problems;
     let activeProblem = null;
@@ -173,7 +188,7 @@ export function openDay(app, day) {
     return app.change(t('daySaved', { day: fullDay(day) }), (s) => {
       if (checked.length) s.days[day] = checked.sort((a, b) => a.in - b.in);
       else delete s.days[day];
-      if (stopped) s.active = null;
+      if (stopped || discarded) s.active = null;
       else if (s.active && active && activeIn !== active.in) Object.assign(s.active, { in: activeIn, since: msAt(day, activeIn) });
       if (kind === usualKind) delete s.marks[day];
       else s.marks[day] = kind;
@@ -281,6 +296,9 @@ export function openForgotten(app, { oncancel }) {
   input.addEventListener('input', measure);
   measure();
 
+  // Someone who sees this at work the next morning needs today's clock too.
+  const startNow = active.day < dayOf(now) && h('input', { type: 'checkbox', id: 'start-now' });
+
   // If the app stopped being open well before now, but less than a day after the start, offer that time.
   const seen = app.lastSeen();
   const lastOpen = seen > active.since && seen - active.since < DAY_MINUTES * 60_000 && now - seen > 15 * 60_000 && button(
@@ -301,6 +319,7 @@ export function openForgotten(app, { oncancel }) {
       lastOpen,
       result,
       error,
+      startNow && h('label', { class: 'check' }, startNow, h('span', {}, t('startNow'))),
     ],
     submitLabel: t('saveHours'),
     submit() {
@@ -311,7 +330,7 @@ export function openForgotten(app, { oncancel }) {
         input.focus();
         return false;
       }
-      return app.stopWith(e);
+      return app.stopWith(e, undefined, startNow && startNow.checked);
     },
     // Nobody is still working after a whole day, and a clock kept on from there would only record nonsense.
     secondary: elapsed(active, now) < DAY_MINUTES && {
