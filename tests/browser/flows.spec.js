@@ -663,15 +663,17 @@ describe('days off', () => {
 
   const shows = (selector) => tt.run((where) => Boolean(document.querySelector(where)?.checkVisibility()), selector);
 
-  test('a day off that is already over is in sight once it is saved', async () => {
-    await tt.open({ state: person(), tab: 'daysOff', size: [1280, 585] });
+  for (const [where, size, phone] of [['a laptop', [1280, 585], false], ['a phone', [360, 740, 2], true]]) test(`a day off that is already over is in sight once it is saved, on ${where}`, async () => {
+    await tt.open({ state: person(), tab: 'daysOff', size, phone });
     await add('2026-12-14', '2026-12-14');
     await tt.noDialog();
     const inSight = async () => tt.until((where) => {
       const row = document.getElementById(where);
       if (!row?.checkVisibility()) return false;
-      const { top, bottom } = row.getBoundingClientRect();
-      return top >= 0 && bottom <= innerHeight;
+      const { left, top, bottom, width } = row.getBoundingClientRect();
+      // Nothing is over it either, such as the message that it was saved.
+      const on = (y) => row.contains(document.elementFromPoint(left + width / 2, y));
+      return document.getElementById('toast').innerText !== '' && on(top + 2) && on(bottom - 2);
     }, `off-${encodeURIComponent(`own:${(await tt.saved()).daysOff.at(-1).id}`)}`);
     await inSight();
     assert.ok(await tt.has('.off[data-new]'), 'the new row stands out');
