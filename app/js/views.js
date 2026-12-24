@@ -109,7 +109,8 @@ function dayRow(app, d, today, longest) {
 
 /** The clock is forgotten most in the first week, so that is when the page says that reminders exist. */
 function remindersHint(app, today) {
-  const isNew = app.state.startDate > addDays(today, -7);
+  const { begunOn, startDate } = app.state;
+  const isNew = (begunOn ?? startDate) > addDays(today, -7);
   return isNew && app.canRemind && !app.remindersOn() && h('p', { class: 'note', id: 'reminders-hint' }, t('remindersHint'), ' ', h('a', { href: '#settings', id: 'to-reminders', onclick: () => app.showNext('reminders-group') }, t('remindersChoose')));
 }
 

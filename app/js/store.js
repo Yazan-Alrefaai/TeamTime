@@ -19,6 +19,7 @@ export function newState(team, today) {
     lang: null,
     weekStart: team.weekStart,
     startDate: today,
+    begunOn: today, // The day the person began using TeamTime, whatever day they count from.
     plans: [{ from: weekRange(today, team.weekStart).from, minutes: [...team.minutes] }],
     days: {},
     active: null,
@@ -59,6 +60,9 @@ export function cleanState(raw) {
   check(isInt(raw.weekStart, 0, 6), 'week start');
   const startDate = mendDay(raw.startDate);
   check(isDay(startDate), 'start date');
+  // Added later too, so older data has none.
+  const { begunOn } = raw;
+  check(begunOn === undefined || isDay(begunOn), 'first day');
   check(raw.lastBackup === null || Number.isFinite(raw.lastBackup), 'backup date');
   check(Array.isArray(raw.plans) && raw.plans.length > 0, 'plan');
   check(Array.isArray(raw.daysOff), 'days off');
@@ -91,6 +95,7 @@ export function cleanState(raw) {
     lang: raw.lang,
     weekStart: raw.weekStart,
     startDate,
+    ...(begunOn && { begunOn }),
     plans: raw.plans.map((p) => {
       check(isObject(p) && isDay(p.from) && Array.isArray(p.minutes) && p.minutes.length === 7
         && p.minutes.every((m) => isInt(m, 0, DAY_MINUTES)), 'plan');

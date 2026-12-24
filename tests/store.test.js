@@ -88,6 +88,15 @@ test('half days are kept while their day is a vacation or a sick day', () => {
   assert.throws(() => fromBackup(toBackup({ ...used(), halfDays: ['tomorrow'] })), /half days/);
 });
 
+test('the day someone began using TeamTime stays, and data from before it was kept has none', () => {
+  const { begunOn, ...older } = used();
+  assert.equal(begunOn, '2026-12-06');
+  assert.equal(fromBackup(toBackup({ ...used(), startDate: '2026-11-01' }, '2026-12-10T10:00:00Z')).begunOn, '2026-12-06');
+  const store = createStore(fakeStorage({ 'teamtime:data': JSON.stringify(older) }));
+  assert.deepEqual(store.open(), older);
+  assert.throws(() => fromBackup(toBackup({ ...used(), begunOn: 'today' })), /first day/);
+});
+
 test('damaged data is set aside, not deleted', () => {
   const storage = fakeStorage({ 'teamtime:data': '{"version":1,' });
   const store = createStore(storage);

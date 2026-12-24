@@ -1756,7 +1756,25 @@ describe('help', () => {
     assert.equal(await tt.has('#reminders-hint'), false, 'on already');
   });
 
+  test('someone new hears about reminders for a week, also when they count from an earlier day', async () => {
+    await tt.open();
+    await tt.fill('#start-date', '2026-12-01');
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    assert.ok(await tt.has('#reminders-hint'), 'the first day');
+    await tt.pass(6 * 1440);
+    assert.ok(await tt.has('#reminders-hint'), 'the seventh day');
+    await tt.pass(1440);
+    assert.equal(await tt.has('#reminders-hint'), false, 'a week later');
+    // Counting from another day doesn't make them new again.
+    await tt.toTab('settings');
+    await tt.fill('#start-date', '2026-12-23');
+    await tt.toTab('week');
+    assert.equal(await tt.has('#reminders-hint'), false);
+  });
+
   test('after the first week, the Week page says nothing about reminders', async () => {
+    // Saved before TeamTime kept the day someone began, so this goes by the day they count from.
     await tt.open({ state: person({ startDate: '2026-12-11' }) });
     assert.ok(await tt.has('#reminders-hint'), 'the seventh day');
     await tt.open({ state: person({ startDate: '2026-12-10' }) });
