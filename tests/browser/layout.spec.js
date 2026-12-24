@@ -44,6 +44,11 @@ function extreme(lang) {
   });
 }
 
+/** Someone far behind in both totals, with every free hour used: the longest a total's line gets. */
+const farBehind = (lang) => ({
+  ...usual(lang), startDate: '2026-12-01', plans: [{ from: '2026-11-29', minutes: Array(7).fill(645) }], days: { '2026-12-01': [{ in: 540, out: 550 }] },
+});
+
 /** Everything that is wrong with the page on the screen. It runs in the page. */
 function look() {
   const found = [];
@@ -136,6 +141,13 @@ for (const [lang, language] of [['en', 'English'], ['ar', 'Arabic']]) {
           assert.deepEqual(await atEverySize('#switch'), {});
         });
       }
+    }
+
+    for (const tab of ['week', 'month']) {
+      test(`${tab}, far behind with every free hour used`, async () => {
+        await tt.open({ state: farBehind(lang), tab, time: '10:42' });
+        assert.deepEqual(await atEverySize('#switch'), {});
+      });
     }
 
     test('setup', async () => {

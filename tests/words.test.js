@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FESTIVALS } from '../app/js/daysoff.js';
 import { STRINGS } from '../app/js/strings.js';
@@ -66,6 +67,46 @@ test('Arabic month names are those of the country in the device’s languages, a
   for (const none of ['ar', 'en-GB', 'ar-001']) assert.match(decemberIn(none), /10 كانون الأول/, none);
   assert.match(decemberIn('fr-FR', 'ar', 'ar-sa'), /10 ديسمبر/, 'small letters');
   assert.match(plain(dateRange('2027-01-01', '2027-01-03', 2026)), /1.*3 يناير 2027/);
+});
+
+test('how a total compares with the plan reads naturally in both languages', () => {
+  setLanguage('en', 'en-GB');
+  assert.equal(plain(standing({ balance: -3710, free: 240, freeUsed: 240 }, false)), '61h 50m behind plan, after 4h of free hours');
+  setLanguage('ar', 'en-GB');
+  assert.equal(plain(standing({ balance: 10 }, false)), 'متقدم على الخطة بمقدار 10 د');
+  assert.equal(plain(standing({ balance: -90 }, false)), 'متأخر عن الخطة بمقدار 1 س 30 د');
+  assert.equal(plain(standing({ balance: -90, free: 240, freeUsed: 240 }, false)), 'متأخر عن الخطة بمقدار 1 س 30 د، بعد ساعاتك الحرة (4 س)');
+});
+
+test('a list, a page and a kind of day off each have a name of their own', () => {
+  const { en, ar } = STRINGS;
+  // The page's texts call every day off عطلة, so the days an office is closed need another name.
+  assert.ok(!ar.addDaysOff.endsWith(ar.holiday), ar.holiday);
+  assert.ok(ar.kindNote.includes(`«${ar.holiday}»`));
+  assert.ok(en.kindNote.includes(en.holiday));
+  // The office's holidays are never called festivals, because no list has that name.
+  for (const key of ['shareNote', 'linkNote']) {
+    assert.match(en[key], /holidays your office takes/, key);
+    assert.doesNotMatch(en[key], /festival/i, key);
+    assert.ok(ar[key].includes(ar.officeHolidays), key);
+    assert.doesNotMatch(ar[key], /الأعياد/, key);
+  }
+  assert.match(en.usualDates, /worked.out/);
+});
+
+test('the guide uses the names the app shows, and tells Arabic readers the essentials too', () => {
+  const guide = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const [english, arabic] = guide.split('## بالعربية');
+  const texts = Object.values(STRINGS.ar);
+  // «ابدأ» is the Start menu of Windows.
+  const quoted = [...arabic.matchAll(/«([^»]+)»/g)].map(([, text]) => text).filter((text) => text !== 'ابدأ');
+  assert.deepEqual(quoted.filter((text) => !texts.includes(text)), []);
+  for (const key of ['exportMonth', 'language', 'daysOff', 'installTitle', 'guide']) assert.ok(quoted.includes(STRINGS.ar[key]), key);
+  assert.match(arabic, /12 ساعة/);
+  assert.match(arabic, /لا تنتقل بياناتك بين الأجهزة/);
+  assert.match(english, /\(holiday, vacation or sick\)/);
+  // Only the parts about team.json, which has a setting with that name, speak of festivals.
+  assert.doesNotMatch(english.split('### Your own copy of TeamTime')[0], /festival/i);
 });
 
 test('every kind of day is described in words, for people who can’t see its building or its bar', () => {
