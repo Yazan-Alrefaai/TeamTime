@@ -14,6 +14,9 @@ import {
   monthName, standing, t, timeOfDay, weekdayName, weekdayShort,
 } from './words.js';
 
+/** Whether these days have a plan to compare with. Hours worked on days off are still ahead of one. */
+const isPlanned = ({ target, saved }) => target > 0 || saved > 0;
+
 const offTag = (off) => h('span', { class: `tag tag-${off.kind}` }, icon(off.kind), dayOffName(off));
 
 /**
@@ -34,6 +37,9 @@ function pageHead(title, { step, isCurrent = true, labels } = {}, ...actions) {
     h('div', { class: 'page-actions' }, !isCurrent && button(labels.current, () => step(0), { id: 'step-now' }), actions),
   );
 }
+
+/** Whose week or month it is, only on paper: there the greeting isn't printed. */
+const paperName = ({ name }) => name && h('p', { class: 'paper-name' }, name);
 
 /** A figure with its label, and what it's out of, a bar or a note when there is one. */
 function stat(label, value, { of, bar, note } = {}) {
@@ -112,10 +118,12 @@ export function weekView(app) {
   const total = sumUp(days, today);
   const longest = Math.max(1, ...days.map((d) => Math.max(d.worked, d.target)));
   const counts = total.worked > 0 || total.target > 0;
+  const compared = counts && isPlanned(total) && from <= today;
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
     backupNotice(app),
+    paperName(state),
     pageHead(dateRange(from, to, yearOf(today)), {
       step: (by) => app.go({ weekDay: by ? addDays(from, by * 7) : null }),
       isCurrent: from <= today && today <= to,
@@ -129,7 +137,7 @@ export function weekView(app) {
         'div',
         { class: 'total' },
         h('b', {}, t('total')),
-        h('span', { class: 'row-body' }, counts && from <= today && h('span', { class: 'total-standing' }, standing(total, to < today && !days.some((d) => d.running))), counts && meter(total.worked, total.target)),
+        h('span', { class: 'row-body' }, compared && h('span', { class: 'total-standing' }, standing(total, to < today && !days.some((d) => d.running))), counts && meter(total.worked, total.target)),
         h('span', { class: 'row-hours' }, h('b', {}, duration(total.worked)), total.target > 0 && h('span', {}, t('of', { h: duration(total.target) }))),
       ),
     ),
@@ -185,10 +193,13 @@ function monthWeek(app, week, today, month) {
       { class: 'week-sum' },
       (begun || target > 0) && h('span', { class: 'week-sum-label' }, t('week')),
       begun && h('b', {}, hoursMinutes(worked)),
-      begun ? h('span', {}, t('of', { h: hoursMinutes(target) })) : target > 0 && h('span', {}, `${hoursMinutes(target)} ${t('planned')}`),
+      target > 0 && h('span', {}, begun ? t('of', { h: hoursMinutes(target) }) : `${hoursMinutes(target)} ${t('planned')}`),
     ),
   );
 }
+
+// Nobody plans longer days than this to catch up.
+const LONG_DAY = 12 * 60;
 
 /** What is left to do in a month that isn't over, or the average day of one that is. */
 function monthAhead(days, today, isOver) {
@@ -196,8 +207,10 @@ function monthAhead(days, today, isOver) {
     const average = averageDay(days);
     return stat(t('averageLabel'), duration(average.minutes), { note: t('averageNote', { n: average.days }) });
   }
+  if (!days.some((d) => d.target)) return null;
   const { left, workdays, perDay } = stillToWork(days, today);
-  const note = workdays ? t('leftNote', { days: countWorkdays(workdays), h: duration(perDay) }) : t('leftNone');
+  const fits = perDay <= Math.max(LONG_DAY, ...days.map((d) => d.plan));
+  const note = workdays ? t(fits ? 'leftNote' : 'leftTooMuch', { days: countWorkdays(workdays), h: duration(perDay) }) : t('leftNone');
   return stat(t('leftLabel'), duration(left), { note: left ? note : t('planDone') });
 }
 
@@ -212,6 +225,17 @@ function freeHours({ free, freeUsed }, isOver) {
   });
 }
 
+/** What the page says about the month, for whoever gets the Excel file. */
+function monthSummary(name, month, total, compared) {
+  const { free, freeUsed, saved } = total;
+  return [
+    [name, monthName(month.from)].filter(Boolean).join(t('comma')),
+    compared,
+    free > 0 && isPlanned(total) && t('exportFree', { used: duration(freeUsed), left: duration(free - freeUsed), free: duration(free) }),
+    saved > 0 && t('savedMonth', { h: duration(saved) }),
+  ].filter(Boolean);
+}
+
 export function monthView(app) {
   const { state, team, now } = app;
   const today = dayOf(now);
@@ -223,26 +247,28 @@ export function monthView(app) {
   const freeMinutes = allowanceOn(state, 'freeMinutes', month.from);
   const total = withFreeTime(sumUp(days, today), freeMinutes);
   const isOver = month.to < today;
+  const compared = month.from <= today && isPlanned(total) && (total.worked > 0 || total.target > 0) && standing(total, isOver && !days.some((d) => d.running));
   const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7));
   const off = appliedDaysOff(state, team, month.from, month.to);
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
+    paperName(state),
     pageHead(monthName(month.from), {
       step: (by) => app.go({ monthDay: by ? addDays(by < 0 ? month.from : month.to, by) : null }),
       isCurrent: month.from <= today && !isOver,
       labels: { previous: t('previousMonth'), next: t('nextMonth'), current: t('goThisMonth') },
-    }, button(t('exportMonth'), () => app.exportMonth(month, days), { id: 'export', iconName: 'download' })),
+    }, button(t('exportMonth'), () => app.exportMonth(month, days, monthSummary(state.name, month, total, compared)), { id: 'export', iconName: 'download' })),
     h(
       'div',
       { class: 'stats' },
       stat(t('workedLabel'), duration(total.worked), {
         of: total.target > 0 && duration(total.target),
         bar: meter(total.worked, total.target),
-        note: month.from <= today && (total.worked > 0 || total.target > 0) && standing(total, isOver && !days.some((d) => d.running)),
+        note: compared,
       }),
       monthAhead(days, today, isOver),
-      freeMinutes > 0 && freeHours(total, isOver),
+      freeMinutes > 0 && isPlanned(total) && freeHours(total, isOver),
     ),
     h(
       'div',

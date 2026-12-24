@@ -57,18 +57,19 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 ## Using TeamTime
 
 - **Start work / Stop work** is the big button. You can close TeamTime while you work: the clock keeps counting.
-- **Week** shows each day's hours next to its plan. **Month** shows what you've worked, what's still to work and about how much that is a day, your free hours, and a calendar with a total for each week.
+- **Week** shows each day's hours next to its plan. **Month** shows what you've worked, what's still to work and about how much that is a day, your free hours, and a calendar with a total for each week. The arrows go to other weeks and months, and choosing the page again brings you back to today.
 - **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick). If it was only half a day off, tick **Only half the day**. For today, click **Edit today's hours** under the big button.
 - **Forgot to start?** Press **Start work**, click **Edit today's hours** and change the start time to when you arrived. If you've already left, use **Add hours** there instead. Pressed **Start work** only after midnight? Enter last evening's time, and the clock moves to that day.
 - **Forgot a whole day?** Click it. Once TeamTime knows your hours from three days, it offers your usual start and that day's planned hours, for example **Use 9:00 AM – 5:00 PM, your usual hours**.
 - **Forgot to stop?** Click **Edit today's hours** and type the time you left in the empty box after the start time. The clock stops at that time. TeamTime also asks what time you left when the clock has run for 12 hours, or 3 hours past the day's plan if that's later, and can suggest the time TeamTime was last open. The next day it asks again until you answer, and if you're already back at work, it can start today's clock at the same time. A clock left running for days counts as 24 hours at most until you answer.
-- **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for a few seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same. If you started the clock by mistake and the message is gone, click **Edit today's hours**, press the bin beside the running time and save.
+- **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for about 15 seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same. If you started the clock by mistake and the message is gone, click **Edit today's hours**, press the bin beside the running time and save.
 - **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too, including days you took earlier in the year, before you started counting: the page shows how many vacation days you've taken this year, how many are coming up and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year. You can do the same with days off of your own that repeat every year. **Put back** undoes that, also after the day. A holiday or a sick day inside your vacation doesn't use a vacation day. When you add days that are already off, or that have hours on them, TeamTime says so before you save. Days off that are over are under **Earlier**, and every day off you add stays on the page, whatever its year.
 - **Counting since:** your plan counts from this day on. You choose it on the first screen, and it's today unless you change it. If you started work earlier, choose an earlier day there or in **Settings**, then add the hours you worked since. Days before it say **Before you started**.
 - **Your rules:** your planned hours, vacation days a year, free hours a month and the holidays your office takes are in **Settings**.
 - **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
-- **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals.
-- **Language:** English or Arabic, in Settings.
+- **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals. Below the table it says whose month it is, how far ahead of or behind the plan, and how many free hours were used.
+- **Print:** open the week or the month and press **Ctrl + P** (on a Mac, **Cmd + P**). Only the page itself is printed, with your name, and a month fits on one sheet.
+- **Language:** English or Arabic, in Settings. Arabic month names are the ones used in the country of your browser's Arabic, for example ديسمبر with Arabic (Egypt), and otherwise كانون الأول.
 
 Eid dates come from the Umm al-Qura calendar. The announced date can be a day earlier or later. When it is, choose the holiday in **Days off** and correct its dates.
 
@@ -229,11 +230,19 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العدّاد عنده. وإذا بقي العدّاد يعمل إلى اليوم التالي، فسيسألك TeamTime متى غادرت حتى تجيب. وإذا نسيت يومًا كاملًا، فاختره من صفحة «الأسبوع» أو «الشهر»، وسيقترح عليك TeamTime ساعاتك المعتادة بعد أن يعرفها من ثلاثة أيام.
 
+**أسابيع وأشهر أخرى:** تنقلك الأسهم في صفحتي «الأسبوع» و«الشهر» إلى أسبوع أو شهر آخر، واختيار الصفحة من جديد يعيدك إلى اليوم.
+
+**تصدير إلى Excel:** من صفحة «الشهر» تحفظ جدولًا بكل أوقات البداية والنهاية وساعات كل يوم والمجموع. وتحت الجدول اسمك والشهر، ومدى تقدمك أو تأخرك عن الخطة، وما استخدمته من ساعاتك الحرة.
+
+**الطباعة:** افتح الأسبوع أو الشهر واضغط Ctrl + P، أو Cmd + P على ماك. تُطبع الصفحة وحدها مع اسمك، ويتسع الشهر في ورقة واحدة.
+
+**أسماء الأشهر:** تظهر بحسب بلد اللغة العربية المختارة في متصفحك، مثل ديسمبر مع العربية (مصر)، وإلا فتظهر كانون الأول.
+
 **الدوام الليلي:** ما بعد منتصف الليل يُحسب لليوم الذي بدأت فيه، ولا تظهر متأخرًا عن الخطة ما دام العدّاد يعمل. وإذا لم تضغط «ابدأ الدوام» إلا بعد منتصف الليل، فعدّل وقت البداية إلى وقت وصولك مساء أمس، فينتقل العدّاد إلى ذلك اليوم.
 
 **نصف يوم إجازة:** اختر اليوم، ثم «إجازة» أو «إجازة مرضية»، وفعّل «نصف اليوم فقط». يبقى نصف ساعات ذلك اليوم المخططة، ويُحسب نصف يوم من إجازتك السنوية (ولا تُحسب الإجازة المرضية).
 
-**أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك. وإذا بدأ العدّاد بالخطأ واختفت الرسالة، فاضغط «تعديل ساعات اليوم»، ثم أيقونة الحذف بجانب الوقت المستمر، ثم «حفظ».
+**أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لنحو 15 ثانية. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك. وإذا بدأ العدّاد بالخطأ واختفت الرسالة، فاضغط «تعديل ساعات اليوم»، ثم أيقونة الحذف بجانب الوقت المستمر، ثم «حفظ».
 
 **التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف.
 

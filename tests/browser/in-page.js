@@ -31,6 +31,11 @@ test.pass = (minutes) => {
   document.dispatchEvent(new Event('visibilitychange'));
 };
 
+// The languages a person chose in their browser, when a test says which.
+
+const languages = localStorage.getItem('test:languages');
+if (languages) Object.defineProperty(navigator, 'languages', { value: JSON.parse(languages) });
+
 // Files and the clipboard
 
 const { createObjectURL } = URL;

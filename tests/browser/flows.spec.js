@@ -1070,6 +1070,24 @@ describe('undo', () => {
     assert.equal(await tt.has('#undo'), false);
   });
 
+  test('is offered for longer than a message that only says something', async () => {
+    await tt.open({ state: person(), tab: 'month' });
+    await tt.run(() => {
+      const { setTimeout: real } = globalThis;
+      const { test: page } = globalThis;
+      page.later = [];
+      globalThis.setTimeout = (run, ms) => (ms >= 1000 ? page.later.push({ run, ms }) && 0 : real(run, ms));
+    });
+    const seconds = () => tt.run(() => globalThis.test.later.at(-1).ms / 1000);
+    await tt.click('#switch');
+    assert.ok(await tt.has('#undo'));
+    assert.ok(await seconds() >= 15, 'enough to reach the button with the Tab key');
+    assert.equal(await tt.run(() => document.getElementById('undo').getAttribute('aria-keyshortcuts')), 'Control+Z Meta+Z');
+    await tt.click('#export');
+    await tt.shows('#toast', /xlsx/);
+    assert.ok(await seconds() <= 8);
+  });
+
   test('is no longer offered once another window has changed something', async () => {
     await tt.open({ state: person() });
     await tt.click(`#day-${TUESDAY}`);
@@ -1981,6 +1999,60 @@ describe('the rest', () => {
     assert.ok(file.size > 2000);
   });
 
+  /** The texts in column A of the exported sheet below the table. The archive isn't compressed. */
+  const summary = async () => {
+    await tt.run(() => { globalThis.test.files.length = 0; });
+    await tt.click('#export');
+    await tt.until(() => globalThis.test.files.length === 1);
+    const sheet = await tt.run(() => globalThis.test.files[0].text());
+    const texts = [...sheet.matchAll(/<c r="A\d+"[^>]*><is><t>(.*?)<\/t>/g)].map(([, text]) => text.replace(/\s/g, ' '));
+    return texts.slice(texts.findIndex((text) => /^(Total|المجموع)$/.test(text)) + 1);
+  };
+
+  test('the Excel file says whose month it is and how it stands, the same as the page', async () => {
+    const state = person({ marks: { '2026-12-21': 'sick' } });
+    await tt.open({ state, tab: 'month' });
+    assert.match(await tt.text('main'), /10m ahead of plan.*Days off took 8h 30m off this month/);
+    assert.deepEqual(await summary(), [
+      'Sami, December 2026', '10m ahead of plan', 'Free hours: 0h used, 4h left of 4h', 'Days off took 8h 30m off this month.',
+    ]);
+
+    await tt.open({ state: person({ days: { '2026-12-13': [{ in: 540, out: 870 }] }, name: '' }), tab: 'month', day: '2026-12-15' });
+    assert.deepEqual((await summary()).slice(0, 3), ['December 2026', '4h 30m behind plan, after 4h free hours', 'Free hours: 4h used, 0h left of 4h']);
+
+    // A month that hasn't begun has nothing to compare yet, and one without a plan never does.
+    await tt.click('#step-on');
+    assert.deepEqual((await summary())[1], 'Free hours: 0h used, 4h left of 4h');
+    await tt.open({ state: person({ plans: [{ from: '2026-12-13', minutes: Array(7).fill(0) }] }), tab: 'month' });
+    assert.deepEqual(await summary(), ['Sami, December 2026']);
+  });
+
+  test('saving a file says so, with its name', async () => {
+    await tt.open({ state: person({ lang: 'ar', name: 'سامي' }), tab: 'month' });
+    await tt.click('#switch'); // Its message is on the screen when the file is saved.
+    await tt.click('#export');
+    await tt.shows('#toast', /TeamTime-سامي-2026-12\.xlsx/);
+    assert.equal(await tt.has('#undo'), false);
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.click('#save-backup');
+    await tt.shows('#toast', /Backup saved: .*TeamTime-backup-2026-12-17\.json/);
+  });
+
+  test('a file that was not shared is not called saved', async () => {
+    await tt.open({ state: person(), tab: 'month', size: [390, 844], phone: true });
+    await tt.run(() => {
+      globalThis.asked = 0;
+      navigator.canShare = () => true;
+      navigator.share = async () => {
+        globalThis.asked += 1;
+        throw new DOMException('', 'AbortError');
+      };
+    });
+    await tt.click('#export');
+    await tt.until(() => globalThis.asked === 1);
+    assert.equal(await tt.text('#toast'), '');
+  });
+
   test('the arrows move between weeks, and the button comes back', async () => {
     await tt.open({ state: person() });
     const title = await tt.text('#view-title');
@@ -2019,6 +2091,76 @@ describe('the rest', () => {
     await tt.fill('#plan-1', 240);
     const saved = await tt.saved();
     assert.deepEqual([saved.name, saved.plans.at(-1).minutes], ['LinaSami', [480, 240, 480, 480, 480, 480, 480]]);
+  });
+
+  test('the week and the month come back to today: with another page, a click on the same tab, and the next day', async () => {
+    await tt.open({ state: person() });
+    const shows = async (id, title) => {
+      assert.equal(await tt.text('#view-title'), title);
+      assert.equal(await tt.has('#step-now'), false, id);
+    };
+    await tt.click('#step-back');
+    await tt.toTab('month');
+    await tt.click('#step-on');
+    assert.equal(await tt.text('#view-title'), 'January 2027');
+    await tt.toTab('week');
+    await shows('week', 'December 13 – 19');
+    await tt.toTab('month');
+    await shows('month', 'December 2026');
+
+    await tt.click('#step-back');
+    await tt.click('#tab-month');
+    await shows('the same tab', 'December 2026');
+
+    // Someone who stays on the page keeps the week they chose, until the day is over.
+    await tt.toTab('week');
+    await tt.click('#step-back');
+    await tt.pass(60);
+    assert.equal(await tt.text('#view-title'), 'December 6 – 12');
+    await tt.pass(24 * 60);
+    await shows('the next day', 'December 13 – 19');
+  });
+
+  test('without planned hours, the week and the month only show the hours', async () => {
+    const plans = [{ from: '2026-12-13', minutes: Array(7).fill(0) }];
+    await tt.open({ state: person({ plans }), tab: 'month' });
+    const page = () => tt.text('main');
+    assert.match(await page(), /Worked 30h 10m/);
+    assert.doesNotMatch(await page(), /plan\b|of 0|Still to work|Free hours/);
+    await tt.toTab('week');
+    assert.match(await tt.text('.total'), /30h 10m/);
+    assert.doesNotMatch(await tt.text('.total'), /plan\b|of 0/);
+
+    // A month from before the start has no plan either.
+    await tt.open({ state: person(), tab: 'month' });
+    assert.match(await page(), /Still to work .* Free hours left/);
+    await tt.click('#step-back');
+    assert.doesNotMatch(await page(), /plan\b|of 0|Free hours/);
+  });
+
+  test('hours worked in a week that is all days off are still ahead of the plan', async () => {
+    const daysOff = [{ id: 'a', name: 'Trip', kind: 'vacation', from: '2026-12-13', to: '2026-12-19', yearly: false }];
+    await tt.open({ state: person({ daysOff }) });
+    assert.match(await tt.text('.total'), /30h 10m ahead of plan/);
+  });
+
+  test('more hours than fit in the days left get a hint about days off, not a number of hours a day', async () => {
+    const left = async () => (await tt.text('.stats .stat:nth-child(2)'));
+    await tt.open({ state: person(), tab: 'month' });
+    assert.match(await left(), /workdays left, about \d+h/);
+    await tt.open({ state: person(), tab: 'month', day: '2026-12-28' });
+    assert.match(await left(), /^Still to work 89h 50m 4 workdays left/);
+    assert.doesNotMatch(await left(), /a day$|about/);
+    assert.match(await left(), /day off/);
+  });
+
+  test('someone in the Gulf or Egypt sees the month names used there', async () => {
+    const inMonth = async (languages) => {
+      await tt.open({ state: person({ lang: 'ar' }), tab: 'month', storage: { 'test:languages': JSON.stringify(languages) } });
+      return tt.text('#view-title');
+    };
+    assert.equal(await inMonth(['en-US', 'ar-EG']), 'ديسمبر 2026');
+    assert.equal(await inMonth(['ar']), 'كانون الأول 2026');
   });
 
   test('a change in another window shows here at once', async () => {

@@ -43,7 +43,7 @@ function cellXml({ value, format, formula }, at) {
 }
 
 /** One row per entry, so a day with a lunch break has two rows. Its planned hours are on the first only. */
-function monthRows(days, words) {
+function monthRows(days, words, summary) {
   const rows = [['date', 'day', 'in', 'out', 'hours', 'planned', 'note'].map((key) => textCell(words[key], BOLD))];
   for (const d of days) {
     const entries = d.entries.map((e) => [timeCell(e.in), timeCell(e.out), hoursCell(e.out - e.in), e.out > DAY_MINUTES && words.nextDay]);
@@ -62,12 +62,18 @@ function monthRows(days, words) {
     format: BOLD_HOURS,
     formula: last > 1 && `SUM(${column}2:${column}${last})`,
   });
-  return [...rows, [textCell(words.total, BOLD), null, null, null, sum('E', 4), sum('F', 5), null]];
+  const total = [textCell(words.total, BOLD), null, null, null, sum('E', 4), sum('F', 5), null];
+  // After an empty row. The cells beside these texts are empty too, so a long one has room.
+  const below = summary.length ? [[], ...summary.map((text, i) => [textCell(text, i ? PLAIN : BOLD)])] : [];
+  return [...rows, total, ...below];
 }
 
-/** `words` holds the column names and how to write weekdays and days off. Returns the file's bytes. */
-export function monthWorkbook(days, words, { name, rightToLeft }) {
-  const rows = monthRows(days, words).map((cells, r) => `<row r="${r + 1}">${cells.map((c, i) => (c ? cellXml(c, 'ABCDEFG'[i] + (r + 1)) : '')).join('')}</row>`);
+/**
+ * `words` holds the column names and how to write weekdays and days off. `summary` is a few lines to write below the
+ * table, the first one as their title. Returns the file's bytes.
+ */
+export function monthWorkbook(days, words, { name, rightToLeft, summary = [] }) {
+  const rows = monthRows(days, words, summary).map((cells, r) => `<row r="${r + 1}">${cells.map((c, i) => (c ? cellXml(c, 'ABCDEFG'[i] + (r + 1)) : '')).join('')}</row>`);
   const widths = [13, 14, 9, 9, 10, 10, 34].map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`);
   const relation = (id, type, target) => `<Relationship Id="rId${id}" Type="${DOCUMENT}/${type}" Target="${target}"/>`;
   const override = (part, type) => `<Override PartName="/xl/${part}.xml" ContentType="${SHEET_TYPE}.${type}+xml"/>`;

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { addDays } from '../../app/js/dates.js';
 import { rulesLink, rulesOf } from '../../app/js/rules.js';
+import { contrast, pixels } from './picture.js';
 import { person, teamTime, TODAY } from './teamtime.js';
 
 const tt = teamTime();
@@ -233,5 +234,43 @@ describe('the right things are in view', () => {
     const before = await place();
     await tt.click('#erase');
     assert.deepEqual(await place(), before);
+  });
+});
+
+describe('on paper', () => {
+  // What the margins leave of a sheet of A4, upright and on its side.
+  for (const size of [[703, 1032], [1032, 703]]) {
+    test(`the week and the month are printed without the clock, the tabs and the buttons: ${sizeName(size)}`, async () => {
+      for (const lang of ['en', 'ar']) {
+        for (const [tab, parts] of [['month', '#view-title, .stats, .calendar, .legend'], ['week', '#view-title, .rows, .total']]) {
+          await tt.open({ state: usual(lang), tab, time: '10:42', size, paper: true, scheme: 'dark' });
+          const [extra, wanted, left, right] = await tt.run((needed) => {
+            document.getElementById('toast').append('Saved');
+            const seen = (what) => [...document.querySelectorAll(what)].filter((el) => el.checkVisibility()).length;
+            const box = document.querySelector('.view').getBoundingClientRect();
+            return [seen('.clock, .tabs, .page-actions, .arrows, #toast'), seen(needed), box.left, box.right];
+          }, parts);
+          assert.equal(extra, 0);
+          assert.equal(wanted, parts.split(',').length);
+          assert.deepEqual([left, right], [0, size[0]], 'the page has the whole sheet');
+          assert.match(await tt.text('main'), lang === 'ar' ? /سامي/ : /Sami/, 'whose hours these are');
+          assert.deepEqual(await tt.run(look), []);
+          // Today has a box too, though browsers don't print its tint.
+          if (tab === 'month') {
+            const [now, other] = await tt.run(() => ['17', '16'].map((n) => getComputedStyle(document.getElementById(`cell-2026-12-${n}`)).borderBottomColor));
+            assert.equal(now, other);
+          }
+          // On white paper with dark letters, from a computer with a dark theme too.
+          assert.deepEqual(pixels(await tt.browser.picture()).at(1, 1), [255, 255, 255]);
+          const ink = await tt.run(() => getComputedStyle(document.querySelector('h2#view-title')).color.match(/\d+/g).map(Number));
+          assert.ok(contrast([255, 255, 255], ink) > 7, `the letters are ${ink}`);
+        }
+      }
+    });
+  }
+
+  test('a month with six weeks fits on one sheet', async () => {
+    await tt.open({ state: usual('en'), tab: 'month', day: '2027-01-12', time: '08:00' });
+    assert.equal(await tt.browser.sheets(), 1);
   });
 });

@@ -23,6 +23,9 @@ const VIEWS = { week: weekView, month: monthView, daysOff: daysOffView, settings
 const root = document.getElementById('app');
 const version = document.querySelector('meta[name=version]').content;
 
+/** A file's name in a sentence, read from left to right in Arabic too, the way the computer shows it. */
+const inLine = (fileName) => `\u2066${fileName}\u2069`;
+
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 // Safari has no install button, only a menu item, and the installed copy starts with empty storage.
@@ -49,7 +52,7 @@ function openStorage() {
 }
 
 function applyLanguage(lang) {
-  setLanguage(lang, navigator.language);
+  setLanguage(lang, navigator.language, navigator.languages);
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 }
@@ -62,6 +65,7 @@ function run(storage) {
   let tabs;
   let draft = null;
   let shownMinute = 0;
+  let shownDay = null;
   let lastToggle = 0;
   let snoozed = false;
   let dismissed = false; // The install offer
@@ -79,7 +83,7 @@ function run(storage) {
       return false;
     }
   }
-  const undoTo = (before) => ({ id: 'undo', label: t('undo'), run: () => { if (saving(() => store.replace(before))) redrawSettings(); } });
+  const undoTo = (before) => ({ id: 'undo', label: t('undo'), keys: 'Control+Z Meta+Z', run: () => { if (saving(() => store.replace(before))) redrawSettings(); } });
 
   // A dialog about a day has the hours it opened with, and saving it would put those back over newer ones.
 
@@ -189,20 +193,23 @@ function run(storage) {
       });
     },
 
-    async exportMonth(month, days) {
+    async exportMonth(month, days, summary) {
       const who = store.state.name.replace(/[\\/:*?"<>|\s]+/g, '-');
       const name = month.from.slice(0, 7);
       const file = monthWorkbook(days, {
         date: t('dateLabel'), day: t('dayLabel'), in: t('startTime'), out: t('endTime'), hours: t('hoursTitle'), planned: t('plannedLabel'),
         note: t('noteLabel'), total: t('total'), nextDay: t('nextDay'), running: t('stillRunning'), weekday: weekdayName, dayOff: dayOffName,
-      }, { name, rightToLeft: document.documentElement.dir === 'rtl' });
-      await saveFile(`${['TeamTime', who, name].filter(Boolean).join('-')}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', file);
+      }, { name, summary, rightToLeft: document.documentElement.dir === 'rtl' });
+      const fileName = `${['TeamTime', who, name].filter(Boolean).join('-')}.xlsx`;
+      const saved = await saveFile(fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', file);
+      if (saved) toast(t('exported', { file: inLine(fileName) }));
     },
 
     async saveBackup() {
       const now = Date.now();
       const text = toBackup({ ...store.state, lastBackup: now }, new Date(now).toISOString());
-      if (await saveFile(`TeamTime-backup-${dayOf(now)}.json`, 'application/json', text)) {
+      const fileName = `TeamTime-backup-${dayOf(now)}.json`;
+      if (await saveFile(fileName, 'application/json', text)) {
         let said = 'backupSaved';
         try {
           store.update((s) => { s.lastBackup = now; });
@@ -212,7 +219,7 @@ function run(storage) {
           said = 'backupSavedOnly';
         }
         render();
-        toast(t(said));
+        toast(t(said, { file: inLine(fileName) }));
       }
     },
     async chooseBackup() {
@@ -503,9 +510,26 @@ function run(storage) {
     storage.removeItem(RULES_KEY);
     applyLanguage(store.state.lang ?? deviceLanguage());
     clock = createClock(app);
-    view = h('main', { class: 'view' });
-    tabs = h('nav', { class: 'tabs' }, Object.keys(VIEWS).map((id) => h('a', { href: `#${id}`, id: `tab-${id}` }, icon(id), h('span', { 'data-label': t(id) }, t(id)))));
-    root.replaceChildren(clock.el, tabs, view);
+    view = h('main', { class: 'view', id: 'content', tabindex: -1 });
+    // The first stop for the Tab key. It doesn't change the address, because that says which page is open.
+    const skip = h('a', {
+      href: '#content',
+      class: 'skip',
+      id: 'skip',
+      onclick: (e) => {
+        e.preventDefault();
+        view.focus();
+      },
+    }, t('skip'));
+    tabs = h('nav', { class: 'tabs' }, Object.keys(VIEWS).map((id) => h('a', { href: `#${id}`, id: `tab-${id}`, onclick: () => comeBack(id) }, icon(id), h('span', { 'data-label': t(id) }, t(id)))));
+    root.replaceChildren(skip, clock.el, tabs, view);
+    render();
+  }
+
+  /** The tab of the page that is already open changes no address, so its click comes here. */
+  function comeBack(tab) {
+    if (tab !== app.tab || !(app.weekDay || app.monthDay)) return;
+    followToday();
     render();
   }
 
@@ -612,6 +636,12 @@ function run(storage) {
     else showChanges();
   });
 
+  /** The week and the month a person went to with the arrows are only for as long as they stay there. */
+  function followToday() {
+    app.weekDay = null;
+    app.monthDay = null;
+  }
+
   function showTab() {
     if (location.hash.startsWith('#rules=')) {
       openLink(location.hash);
@@ -619,6 +649,7 @@ function run(storage) {
     }
     const tab = location.hash.slice(1);
     app.tab = VIEWS[tab] ? tab : 'week';
+    followToday();
     render();
     const part = nextPart && document.getElementById(nextPart);
     nextPart = null;
@@ -645,6 +676,9 @@ function run(storage) {
       return;
     }
     shownMinute = minute;
+    const today = dayOf(app.now);
+    if (today !== shownDay) followToday();
+    shownDay = today;
     showChanges();
     const { active, plans } = store.state;
     if (active && !snoozed && looksForgotten(active, planOn(plans, active.day), app.now)) askForgotten();

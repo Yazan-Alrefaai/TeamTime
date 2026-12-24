@@ -55,6 +55,19 @@ test('Arabic texts use Latin digits and Levantine month names', () => {
   assert.equal(countDays(11), '11 يومًا');
 });
 
+test('Arabic month names are those of the country in the device’s languages, always in our calendar and with Latin digits', () => {
+  const decemberIn = (...languages) => {
+    setLanguage('ar', languages[0], languages);
+    return plain(fullDay('2026-12-10'));
+  };
+  for (const country of ['EG', 'SA', 'AE', 'KW', 'YE']) assert.match(decemberIn(`ar-${country}`), /الخميس.*10 ديسمبر/, country);
+  for (const country of ['SY', 'LB', 'JO', 'IQ', 'PS']) assert.match(decemberIn(`ar-${country}`), /الخميس.*10 كانون الأول/, country);
+  assert.match(decemberIn('en-US', 'en', 'ar-EG'), /10 ديسمبر/, 'a second language');
+  for (const none of ['ar', 'en-GB', 'ar-001']) assert.match(decemberIn(none), /10 كانون الأول/, none);
+  assert.match(decemberIn('fr-FR', 'ar', 'ar-sa'), /10 ديسمبر/, 'small letters');
+  assert.match(plain(dateRange('2027-01-01', '2027-01-03', 2026)), /1.*3 يناير 2027/);
+});
+
 test('every kind of day is described in words, for people who can’t see its building or its bar', () => {
   setLanguage('en', 'en-GB');
   const today = '2026-12-17';
