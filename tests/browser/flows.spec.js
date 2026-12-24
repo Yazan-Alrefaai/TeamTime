@@ -1350,6 +1350,42 @@ describe('days off', () => {
     assert.equal((await tt.saved()).daysOff.length, 3);
   });
 
+  test('a holiday moved to a wrong year is on the page under that year, and can be moved back', async () => {
+    const row = `[id="off-${encodeURIComponent('christmas@2026')}"]`;
+    for (const [lang, name, usual] of [['en', 'Christmas', 'Use the worked-out dates'], ['ar', 'عيد الميلاد', 'استخدام التواريخ المحسوبة']]) {
+      // 2025 is a year that the page lists anyway, from before the person started.
+      for (const day of ['2028-12-25', '2062-12-20', '2016-12-25', '2025-12-24']) {
+        await tt.open({ state: person({ lang }), tab: 'daysOff' });
+        await tt.click(row);
+        await tt.fill('#off-from', day);
+        await tt.submit();
+        await tt.noDialog();
+        await tt.until((where) => document.querySelector(where)?.checkVisibility(), row);
+        const { heading, text } = await tt.run((where) => {
+          const el = document.querySelector(where);
+          return { heading: el.closest('ul').previousElementSibling.textContent, text: el.innerText.replace(/\s+/g, ' ') };
+        }, row);
+        assert.equal(heading, day.slice(0, 4));
+        assert.ok(text.includes(name), text);
+        // They are workdays, so it frees their hours.
+        assert.match(text, lang === 'en' ? /\dh( 30m)? off/ : /\d/, day);
+        await tt.click(row);
+        await tt.run((label) => [...document.querySelectorAll('dialog button')].find((b) => b.textContent === label).click(), usual);
+        await tt.noDialog();
+        assert.deepEqual((await tt.saved()).changes, {});
+      }
+    }
+  });
+
+  test('half a day off more than a year ahead is still half', async () => {
+    for (const [lang, name, hours] of [['en', /Half-day vacation/, /4h 15m off/], ['ar', /إجازة لنصف يوم/, /4 س 15 د/]]) {
+      await tt.open({ state: person({ lang, marks: { '2028-01-10': 'vacation' }, halfDays: ['2028-01-10'] }), tab: 'daysOff' });
+      const text = await tt.text(`[id="off-${encodeURIComponent('mark:2028-01-10')}"]`);
+      assert.match(text, name);
+      assert.match(text, hours);
+    }
+  });
+
   test('the last day follows the first day until you choose one', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     await tt.click('#add-off');

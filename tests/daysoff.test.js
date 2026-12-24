@@ -101,10 +101,41 @@ test('own days off outside a period are found without going through all the year
       off('typo', '9062-06-01', '9062-06-02'), off('inside', '2026-06-01', '2026-06-02'), off('old', '2023-06-01', '2023-06-02'),
       off('later yearly', '2029-06-01', '2029-06-01', true), off('old yearly', '2020-06-01', '2020-06-01', true), off('over the edge', '2027-12-30', '2028-01-02'),
     ],
-    marks: { '2030-01-01': 'sick', '2030-01-02': 'work' },
+    marks: { '2030-01-01': 'sick', '2030-01-02': 'work', '2030-01-03': 'vacation' },
+    halfDays: ['2030-01-03'],
   });
-  assert.deepEqual(ownOutside(state, '2025-01-01', '2027-12-31').map((d) => d.key),
-    ['own:old', 'own:later yearly@2029', 'mark:2030-01-01', 'own:typo']);
+  const outside = ownOutside(state, TEAM, '2025-01-01', '2027-12-31');
+  assert.deepEqual(outside.map((d) => d.key), ['own:old', 'own:later yearly@2029', 'mark:2030-01-01', 'mark:2030-01-03', 'own:typo']);
+  assert.deepEqual(outside.filter((d) => d.half).map((d) => d.key), ['mark:2030-01-03'], 'half a day stays half');
+});
+
+test('a holiday moved to another year is off there, however far away, and is found outside the period', () => {
+  const team = { ...TEAM, holidays: [{ name: 'Founding day', everyYear: '04-17', days: 1 }] };
+  const moved = (day) => ({ from: day, to: day });
+  const state = stateWith({
+    festivals: { christmas: 1, 'eid-al-fitr': 1, 'new-year': 1 },
+    daysOff: [{ id: 'a', name: 'National day', kind: 'holiday', from: '2026-05-25', to: '2026-05-25', yearly: true }, { id: 'b', name: 'Later', kind: 'holiday', from: '2030-05-25', to: '2030-05-25', yearly: true }],
+    changes: {
+      'christmas@2026': moved('2062-12-20'),
+      'eid-al-fitr@1448': moved('2033-06-01'),
+      'team:Founding day@2027': moved('2016-04-18'),
+      'own:a@2027': moved('2040-05-26'),
+      'own:b@2030': moved('2031-05-26'),
+      'new-year@2027': moved('2026-12-31'), // Inside the period
+      'christmas@2023': moved('2023-12-24'), // Long over, and so was its usual date
+      'labour-day@2026': moved('2062-05-01'), // Not one the person takes
+    },
+  });
+  const outside = ownOutside(state, team, '2025-01-01', '2027-12-31');
+  assert.deepEqual(outside.map((d) => [d.key, d.from, d.year, d.changed]), [
+    ['team:Founding day@2027', '2016-04-18', 2027, true],
+    ['own:b@2030', '2031-05-26', 2030, true],
+    ['eid-al-fitr@1448', '2033-06-01', 2027, true],
+    ['own:a@2027', '2040-05-26', 2027, true],
+    ['christmas@2026', '2062-12-20', 2026, true],
+  ]);
+  for (const d of outside) assert.equal(daysOffByDay(state, team, d.from, d.to).get(d.from)?.key, d.key);
+  assert.equal(daysOffByDay(state, team, '2062-12-25', '2062-12-25').get('2062-12-25').key, 'christmas@2062', 'that year’s own stays');
 });
 
 test('own days off can repeat every year, from the first year on', () => {
@@ -124,7 +155,7 @@ test('an own day off that repeats can be skipped for one year', () => {
   assert.equal(daysOffByDay(state, TEAM, '2026-12-01', '2026-12-31').size, 0);
   assert.equal(listDaysOff(state, TEAM, '2026-12-01', '2026-12-31', { withRemoved: true })[0].removed, true);
   assert.deepEqual([...daysOffByDay(state, TEAM, '2027-12-01', '2027-12-31').keys()], ['2027-12-21']);
-  assert.deepEqual(ownOutside(state, '2025-01-01', '2025-12-31').map((d) => [d.key, d.year, d.removed]), [['own:a@2026', 2026, true]]);
+  assert.deepEqual(ownOutside(state, TEAM, '2025-01-01', '2025-12-31').map((d) => [d.key, d.year, d.removed]), [['own:a@2026', 2026, true]]);
   // Taken after all, it keeps its name. A vacation that was skipped doesn't give its name to a holiday.
   const [marked] = listDaysOff({ ...state, marks: { '2026-12-21': 'holiday' } }, TEAM, '2026-12-01', '2026-12-31');
   assert.equal(marked.name, 'National day');

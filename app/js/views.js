@@ -380,16 +380,17 @@ export function daysOffView(app) {
     return d.removed ? mark === 'holiday' : mark !== 'work';
   });
   const [first, last] = [makeDay(thisYear - 1, 1, 1), addDays(today, 365)];
-  const outside = ownOutside(state, first, last);
+  const outside = ownOutside(state, team, first, last);
   const all = [
     ...outside.filter((d) => d.to < first),
-    ...listDaysOff(state, team, first, last, { withRemoved: true }).filter((d) => !replaced(d)),
+    ...listDaysOff(state, team, first, last, { withRemoved: true }),
     ...outside.filter((d) => d.from > last),
-  ];
+  ].filter((d) => !replaced(d));
   const coming = all.filter((d) => d.to >= today);
   // Vacation days count from January 1, so the person's own days off from before the start date are listed too. The
-  // office's holidays from before it weren't theirs. Newest first, the way a history reads.
-  const earlier = all.filter((d) => d.to < today && (!isShared(d) || d.to >= state.startDate)).reverse();
+  // office's holidays from before it weren't theirs, unless they moved one there, maybe by a slip. Newest first, the way
+  // a history reads.
+  const earlier = all.filter((d) => d.to < today && (!isShared(d) || d.changed || d.to >= state.startDate)).reverse();
   // One that was just saved and is already over goes under Earlier, so that opens to show it.
   if (earlier.some((d) => isSaved(app, d)) && !coming.some((d) => isSaved(app, d))) app.showEarlier = true;
   // Someone who started counting this year may have taken days off before that, and not know they can be added.

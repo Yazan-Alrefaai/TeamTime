@@ -70,6 +70,17 @@ export function nextFestival(id, from) {
   return null;
 }
 
+/** The calendar years in which the holiday behind a key of `state.changes` can usually start. */
+function usualYears(key) {
+  const at = key.lastIndexOf('@');
+  const year = Number(key.slice(at + 1)); // A team holiday that comes once has a date there, and needs no year.
+  if (!Number.isInteger(year)) return [];
+  if (!FESTIVALS.some((f) => f.hijri && f.id === key.slice(0, at))) return [year];
+  // An Islamic year begins in one calendar year and usually ends in the next.
+  const begins = Math.floor(621.57 + year * 0.970224);
+  return [begins, begins + 1];
+}
+
 const ORDER = ['mark', 'festival', 'team', 'own'];
 // Among the person's own: a holiday or a sick day inside their vacation isn't a vacation day.
 const KIND_ORDER = ['holiday', 'sick', 'vacation'];
@@ -101,7 +112,15 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   };
 
   // One year either side, because a holiday can run over New Year or be moved across it.
-  for (let year = yearOf(from) - 1; year <= yearOf(to) + 1; year += 1) {
+  const near = [];
+  for (let year = yearOf(from) - 1; year <= yearOf(to) + 1; year += 1) near.push(year);
+  // And the years of holidays that were moved here from further away.
+  const far = Object.entries(state.changes)
+    .filter(([, change]) => change && change.from <= to && change.to >= from)
+    .flatMap(([key]) => usualYears(key))
+    .filter((year) => !near.includes(year));
+  // A date has four digits for its year.
+  for (const year of new Set([...far, ...near].filter((y) => y > 0 && y <= 9999))) {
     for (const f of festivalDates(year)) {
       const length = state.festivals[f.id];
       if (length) addShared(f.key, f.day, length, { source: 'festival', festival: f.id });
@@ -133,13 +152,16 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
 }
 
 /**
- * The person's own days off that lie wholly before or after a period, in date order, so none of them is out of reach.
- * Apart from listDaysOff, because a mistyped year would have that work out every festival up to then.
+ * The person's own days off, and the holidays they moved, that lie wholly before or after a period, in date order, so
+ * none of them is out of reach. Apart from listDaysOff, because a mistyped year would have that work out every festival
+ * up to then.
  */
-export function ownOutside(state, from, to) {
+export function ownOutside(state, team, from, to) {
+  const isOutside = (span) => span.from > to || span.to < from;
+  const find = (key, span) => listDaysOff(state, team, span.from, span.to).find((d) => d.key === key);
   const list = [
     // One that repeats every year is in the period too, unless it starts later.
-    ...state.daysOff.filter((d) => d.from > to || (d.to < from && !d.yearly))
+    ...state.daysOff.filter((d) => isOutside(d) && (d.from > to || !d.yearly) && !(d.yearly && state.changes[`own:${d.id}@${yearOf(d.from)}`]))
       .map((d) => {
         if (!d.yearly) return { ...d, key: `own:${d.id}`, source: 'own' };
         const year = yearOf(d.from);
@@ -147,7 +169,11 @@ export function ownOutside(state, from, to) {
         return { ...d, key, source: 'own', year, removed: state.changes[key] === null };
       }),
     ...Object.entries(state.marks).filter(([day, kind]) => kind !== 'work' && (day < from || day > to))
-      .map(([day, kind]) => ({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day })),
+      .map(([day]) => find(`mark:${day}`, { from: day, to: day })),
+    // One from before the period that was moved within that time, such as an Eid some years ago, is over and done with.
+    ...Object.entries(state.changes).filter(([, change]) => change && isOutside(change))
+      .map(([key, change]) => find(key, change))
+      .filter((d) => d && (d.from > to || d.year >= yearOf(from))),
   ];
   return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }
