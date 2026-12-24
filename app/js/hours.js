@@ -96,7 +96,8 @@ export function usualStart(state, except) {
 
 /**
  * Vacation days used in a calendar year, up to a day or to its end: days that end up as the person's vacation and
- * would have been workdays. Half a day of vacation uses half a day. A vacation over a festival, a sick day or a day with no planned hours costs nothing.
+ * would have been workdays. Half a day of vacation uses half a day. A vacation over a festival, a sick day or a day
+ * with no planned hours costs nothing.
  */
 export function vacationDaysUsed(state, team, year, until = makeDay(year, 12, 31)) {
   let used = 0;
