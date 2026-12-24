@@ -1036,6 +1036,59 @@ describe('sharing rules', () => {
   });
 });
 
+describe('two windows', () => {
+  /** What another window saves: these fields of the state. */
+  const elsewhere = (changes) => tt.run((more) => {
+    const state = JSON.parse(localStorage.getItem('teamtime:data'));
+    localStorage.setItem('teamtime:data', JSON.stringify({ ...state, ...more }));
+    dispatchEvent(new StorageEvent('storage', { key: 'teamtime:data' }));
+  }, changes);
+  const stopped = () => ({ active: null, days: { ...person().days, [TODAY]: [{ in: 540, out: 600 }] } });
+
+  test('a day changed in the other one is not overwritten by the dialog open in this one', async () => {
+    await tt.open({ state: person({ active: { day: TODAY, in: 540 } }) });
+    await tt.click('#fix-day');
+    await tt.click('#day-kind-sick');
+    await elsewhere(stopped());
+    await tt.noDialog();
+    await tt.shows('#toast', /December 17.*changed in another window/);
+    const saved = await tt.saved();
+    assert.deepEqual(saved.days[TODAY], [{ in: 540, out: 600 }]);
+    assert.deepEqual(saved.marks, {});
+
+    // Opened again, it has the new hours, and marking the day keeps them.
+    await tt.click(`#day-${TODAY}`);
+    await tt.click('#day-kind-sick');
+    await tt.submit();
+    await tt.noDialog();
+    assert.deepEqual((await tt.saved()).days[TODAY], [{ in: 540, out: 600 }]);
+    assert.deepEqual((await tt.saved()).marks, { [TODAY]: 'sick' });
+  });
+
+  test('a change to anything else leaves the dialog and what was typed in it', async () => {
+    await tt.open({ state: person() });
+    await tt.click(`#day-${TUESDAY}`);
+    await tt.fill(startOf(1), '09:30');
+    await elsewhere({ name: 'Changed there', active: { day: TODAY, in: 590, since: 0 } });
+    await tt.submit();
+    await tt.noDialog();
+    const saved = await tt.saved();
+    assert.equal(saved.days[TUESDAY][0].in, 570);
+    assert.equal(saved.name, 'Changed there');
+    // The dialog is closed, so the next change has nothing to say.
+    await elsewhere({ days: {} });
+    assert.equal(await tt.text('#toast'), '');
+  });
+
+  test('when the other one answers when they left, this one stops asking', async () => {
+    await tt.open({ state: person({ active: { day: '2026-12-16', in: 1050 } }) });
+    await tt.until(() => document.querySelector('dialog[open] #left-at'));
+    await elsewhere({ active: null });
+    await tt.noDialog();
+    assert.equal((await tt.saved()).active, null);
+  });
+});
+
 describe('the rest', () => {
   test('the link under the days off opens the list of holidays in Settings', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });

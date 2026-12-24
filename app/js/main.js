@@ -81,6 +81,23 @@ function run(storage) {
   }
   const undoTo = (before) => ({ id: 'undo', label: t('undo'), run: () => saving(() => store.replace(before)) });
 
+  // A dialog about a day has the hours it opened with, and saving it would put those back over newer ones.
+
+  let dayDialog = null;
+
+  /** Everything recorded for a day, to see whether it has changed. */
+  function recordOf(day) {
+    const { days, marks, active } = store.state ?? {};
+    return JSON.stringify([days?.[day], marks?.[day], active?.day === day && active]);
+  }
+
+  /** Another window has saved something. Close the dialog if that was about its day. */
+  function closeOldDialog() {
+    if (!dayDialog?.dialog.isOpen() || recordOf(dayDialog.day) === dayDialog.was) return;
+    dayDialog.dialog.close();
+    toast(t('dayChanged', { day: fullDay(dayDialog.day) }));
+  }
+
   /** Whose backup it is, when it was saved and how far its hours go, so nobody picks the wrong file. */
   function aboutBackup({ name, days, lastBackup }) {
     const date = (day) => dateRange(day, day, yearOf(dayOf(Date.now())));
@@ -120,7 +137,7 @@ function run(storage) {
     },
     /** Open the next page at one of its parts instead of at the top. */
     showNext: (id) => { nextPart = id; },
-    openDay: (day) => openDay(app, day),
+    openDay: (day) => { dayDialog = { day, was: recordOf(day), dialog: openDay(app, day) }; },
     openDayOff: (entry) => openDayOff(app, entry),
 
     toggleClock(click) {
@@ -550,7 +567,8 @@ function run(storage) {
 
   function askForgotten() {
     if (document.querySelector('dialog[open]')) return;
-    openForgotten(app, { oncancel: () => { snoozed = true; } });
+    const { day } = store.state.active;
+    dayDialog = { day, was: recordOf(day), dialog: openForgotten(app, { oncancel: () => { snoozed = true; } }) };
   }
 
   function tick() {
@@ -652,7 +670,9 @@ function run(storage) {
   window.addEventListener('hashchange', showTab);
   window.addEventListener('storage', (e) => {
     // Undo would also take back what the other window just did.
-    if (store.reload(e.key)) hideToast();
+    if (!store.reload(e.key)) return;
+    hideToast();
+    closeOldDialog();
   });
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();

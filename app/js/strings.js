@@ -156,6 +156,7 @@ export const STRINGS = {
     lastOpen: 'Use {time}, when TeamTime was last open',
     useUsual: 'Use {start} – {end}, your usual hours',
     daySaved: 'Saved: {day}.',
+    dayChanged: '{day} was just changed in another window. Open it again to see the new hours.',
 
     comingUp: 'Coming up',
     addDaysOff: 'Add days off',
@@ -431,6 +432,7 @@ export const STRINGS = {
     lastOpen: 'استخدم {time}، آخر وقت كان فيه TeamTime مفتوحًا',
     useUsual: 'استخدم ساعاتك المعتادة: {start} – {end}',
     daySaved: 'حُفظ: {day}.',
+    dayChanged: 'عُدّل {day} للتو في نافذة أخرى. افتحه من جديد لترى الساعات الجديدة.',
 
     comingUp: 'العطل القادمة',
     addDaysOff: 'إضافة عطلة',

@@ -12,7 +12,7 @@ import {
 
 const timeInput = (value, label, oninput, props = {}) => h('input', { type: 'time', value, 'aria-label': label, oninput: (e) => oninput(e.target.value), ...props });
 
-/** Correct the hours of a day, or say what kind of day it is. */
+/** Correct the hours of a day, or say what kind of day it is. Returns the dialog. */
 export function openDay(app, day) {
   const { state, team } = app;
   const now = Date.now();
@@ -150,7 +150,7 @@ export function openDay(app, day) {
     });
   }
 
-  openDialog({
+  return openDialog({
     title: fullDay(day),
     subtitle: planned ? `${duration(planned)} ${t('planned')}` : t('noPlan'),
     body: [
@@ -230,7 +230,7 @@ export function openDayOff(app, entry) {
   });
 }
 
-/** The clock has been running for a very long time: ask when the person really left. */
+/** The clock has been running for a very long time: ask when the person really left. Returns the dialog. */
 export function openForgotten(app, { oncancel }) {
   const { state, team } = app;
   const { active } = state;
@@ -263,7 +263,7 @@ export function openForgotten(app, { oncancel }) {
     { id: 'use-last-open' },
   );
 
-  openDialog({
+  return openDialog({
     title: t('forgotTitle'),
     body: [
       h('p', {}, t('forgotBody', { day: fullDay(active.day), time: timeOfDay(active.in), h: duration(elapsed(active, now)) })),
