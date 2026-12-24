@@ -1,6 +1,6 @@
 // The first screen: the person's week, time off, holidays and name, with the skyline as a live preview.
 
-import { addDays, dayOf, weekRange, weekday } from './dates.js';
+import { addDays, dayOf, fullYear, isDay, weekRange, weekday } from './dates.js';
 import { city, onFloorChange, scenery } from './city.js';
 import { festivalEditor, freeTimeField, planEditor, vacationField, weekStartField } from './editors.js';
 import { brand, button, choice, field, h } from './ui.js';
@@ -43,6 +43,22 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, team, begi
 
   const name = h('input', {
     type: 'text', id: 'name', value: draft.name, maxlength: 80, autocomplete: 'given-name', oninput: (e) => { draft.name = e.target.value; },
+  });
+
+  /** The plan counts from the first week, so changing it later leaves the weeks before that as they were. */
+  const planFromStart = () => { draft.plans[0].from = weekRange(draft.startDate, draft.weekStart).from; };
+  const startDate = h('input', {
+    type: 'date',
+    id: 'start-date',
+    value: draft.startDate,
+    max: today,
+    // Also comes after each digit of a year, so the box itself is only put right once the person leaves it.
+    onchange: (e) => {
+      const day = fullYear(e.target.value);
+      draft.startDate = isDay(day) && day >= '2000-01-01' && day <= today ? day : today;
+      planFromStart();
+    },
+    onblur: (e) => { e.target.value = draft.startDate; },
   });
 
   return [
@@ -88,11 +104,16 @@ export function setupScreen(draft, { damaged, installSteps, fromLink, team, begi
           draft.plans[0].minutes = minutes;
           drawWeek();
         }),
-        weekStartField(draft.weekStart, (weekStart) => {
-          draft.weekStart = weekStart;
-          draft.plans[0].from = weekRange(today, weekStart).from;
-          redraw();
-        }),
+        h(
+          'div',
+          { class: 'fields' },
+          weekStartField(draft.weekStart, (weekStart) => {
+            draft.weekStart = weekStart;
+            planFromStart();
+            redraw();
+          }),
+          field(t('countFrom'), startDate, t('countNoteSetup')),
+        ),
       ),
       h(
         'div',

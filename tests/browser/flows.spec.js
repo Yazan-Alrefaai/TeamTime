@@ -48,6 +48,39 @@ describe('starting out', () => {
     assert.equal(await tt.text('#switch'), 'ابدأ الدوام');
   });
 
+  test('someone who started earlier says since when to count, and the plan goes back as far', async () => {
+    await tt.open();
+    const startDate = () => tt.run(() => document.getElementById('start-date').value);
+    assert.equal(await startDate(), TODAY);
+    // The browser reports every digit of a year as it's typed. A day in the future, or none at all, becomes today.
+    for (const typed of [['0002-12-18', '0020-12-18', '0202-12-18', '2026-12-18'], ['2026-12-01', '']]) {
+      for (const day of typed) await tt.fill('#start-date', day);
+      assert.equal(await startDate(), typed.at(-1), 'the box is left alone while someone types');
+      await tt.run(() => document.getElementById('start-date').blur());
+      assert.equal(await startDate(), TODAY);
+    }
+    await tt.fill('#start-date', '2026-12-01');
+    await tt.fill('#week-start', 1);
+    assert.equal(await startDate(), '2026-12-01');
+    await tt.click('#begin');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'week');
+    const saved = await tt.saved();
+    assert.equal(saved.startDate, '2026-12-01');
+    assert.deepEqual(saved.plans.map((p) => p.from), ['2026-11-30']);
+    assert.equal(await tt.has('#before-start'), false, 'this whole week counts');
+  });
+
+  test('the week says why days before the start don’t count, and leads to where that is changed', async () => {
+    await tt.open({ state: person({ startDate: TODAY, days: {} }) });
+    assert.match(await tt.text('#before-start'), /before December 17 aren’t counted/);
+    await tt.click('#before-start a');
+    await tt.until(() => document.getElementById('app').dataset.tab === 'settings');
+    assert.equal(await tt.run(() => document.activeElement.id), 'start-date');
+    // Nothing to say about a week that counts from its first workday on.
+    await tt.open({ state: person({ startDate: '2026-12-13' }) });
+    assert.equal(await tt.has('#before-start'), false);
+  });
+
   test('hours that can’t be read are kept, and the setup page says so', async () => {
     await tt.open({ storage: { 'teamtime:data': '{"version":1,"name":' } });
     assert.equal(await tt.run(() => document.getElementById('app').dataset.tab), 'setup');
@@ -880,7 +913,7 @@ describe('settings', () => {
     assert.equal(await tt.run(() => document.getElementById('name').value), 'Sami', 'Settings shows it too');
 
     // One without a name, a date or any hours.
-    assert.match(await choose(backup({ name: '', lastBackup: null, days: {} })), /^Hours No hours recorded It will replace/);
+    assert.match(await choose(backup({ name: '', lastBackup: null, days: {} })), /^Hours No hours recorded The backup will replace/);
     await tt.browser.press('Escape');
     await tt.noDialog();
     assert.deepEqual(await tt.saved(), before);

@@ -133,6 +133,13 @@ export function weekView(app) {
     ),
     total.saved > 0 && h('p', { class: 'note' }, t('savedWeek', { h: duration(total.saved) })),
     h('p', { class: 'note' }, t('chooseDay')),
+    days.some((d) => d.day < state.startDate && d.plan > 0 && !d.target && !d.off) && h(
+      'p',
+      { class: 'note', id: 'before-start' },
+      t('beforeStartNote', { day: dateRange(state.startDate, state.startDate, yearOf(today)) }),
+      ' ',
+      h('a', { href: '#settings', onclick: () => app.showNext('start-date') }, t('beforeStartChange')),
+    ),
     installPlace(app, () => !app.installDismissed() && installOffer(app, app.dismissInstall)),
   );
 }
