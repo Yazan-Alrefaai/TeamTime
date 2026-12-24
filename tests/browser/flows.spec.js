@@ -475,6 +475,24 @@ describe('undo', () => {
     assert.equal(await tt.has('#undo'), false);
   });
 
+  test('is offered for longer than a message that only says something', async () => {
+    await tt.open({ state: person(), tab: 'month' });
+    await tt.run(() => {
+      const { setTimeout: real } = globalThis;
+      const { test: page } = globalThis;
+      page.later = [];
+      globalThis.setTimeout = (run, ms) => (ms >= 1000 ? page.later.push({ run, ms }) && 0 : real(run, ms));
+    });
+    const seconds = () => tt.run(() => globalThis.test.later.at(-1).ms / 1000);
+    await tt.click('#switch');
+    assert.ok(await tt.has('#undo'));
+    assert.ok(await seconds() >= 15, 'enough to reach the button with the Tab key');
+    assert.equal(await tt.run(() => document.getElementById('undo').getAttribute('aria-keyshortcuts')), 'Control+Z Meta+Z');
+    await tt.click('#export');
+    await tt.shows('#toast', /xlsx/);
+    assert.ok(await seconds() <= 8);
+  });
+
   test('is no longer offered once another window has changed something', async () => {
     await tt.open({ state: person() });
     await tt.click(`#day-${TUESDAY}`);

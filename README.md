@@ -62,7 +62,7 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 - **Forgot to start?** Press **Start work**, click **Edit today's hours** and change the start time to when you arrived. If you've already left, use **Add hours** there instead.
 - **Forgot a whole day?** Click it. Once TeamTime knows your hours from three days, it offers your usual start and that day's planned hours, for example **Use 9:00 AM – 5:00 PM, your usual hours**.
 - **Forgot to stop?** Click **Edit today's hours** and type the time you left in the empty box after the start time. The clock stops at that time. TeamTime also asks what time you left when the clock has run for 12 hours, or 3 hours past the day's plan if that's later, and can suggest the time TeamTime was last open. A clock left running for days counts as 24 hours at most until you answer.
-- **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for a few seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same.
+- **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for about 15 seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same.
 - **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too, including days you took earlier in the year, before you started counting: the page shows how many vacation days you've taken this year, how many are coming up and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
 - **Your rules:** your planned hours, vacation days a year, free hours a month and the holidays your office takes are in **Settings**.
 - **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
@@ -234,7 +234,7 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 
 **أسماء الأشهر:** تظهر بحسب بلد اللغة العربية المختارة في متصفحك، مثل «ديسمبر» مع العربية (مصر)، وإلا فتظهر «كانون الأول».
 
-**أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك.
+**أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لنحو 15 ثانية. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك.
 
 **التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف.
 

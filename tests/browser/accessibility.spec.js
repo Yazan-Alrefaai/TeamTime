@@ -233,6 +233,58 @@ describe('with the keyboard', () => {
     });
   }
 
+  for (const scheme of ['light', 'dark']) {
+    test(`in the month, today and the day with the focus look different: ${scheme}`, async () => {
+      for (const size of [[1440, 900], [390, 844]]) {
+        await tt.open({ state: person(), tab: 'month', time, scheme, size, lessMotion: true });
+        /** On how many of a cell's four sides there is a clear line, on its edge or just outside it. */
+        const lines = async (day) => {
+          const box = await tt.run((id) => {
+            const el = document.getElementById(id);
+            el.scrollIntoView({ block: 'center' });
+            const { left, top, width, height } = el.getBoundingClientRect();
+            return { x: Math.round(left) - 8, y: Math.round(top) - 8, width: Math.round(width) + 16, height: Math.round(height) + 16 };
+          }, `cell-${day}`);
+          const { at, width, height } = pixels(await tt.browser.picture(box));
+          const paper = at(5, 5);
+          const clear = (...point) => contrast(at(...point), paper) >= 3;
+          const depths = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+          const [x, y] = [Math.floor(width / 2), Math.floor(height / 2)];
+          return [
+            depths.some((d) => clear(x, d)), depths.some((d) => clear(width - 1 - d, y)),
+            depths.some((d) => clear(x, height - 1 - d)), depths.some((d) => clear(d, y)),
+          ].filter(Boolean).length;
+        };
+        assert.ok(await lines('2026-12-17') < 4, 'today has no ring');
+        await tt.run(() => { document.getElementById('cell-2026-12-30').focus(); });
+        await tt.browser.press('Tab');
+        assert.equal(await tt.run(() => document.activeElement.id), 'cell-2026-12-31');
+        assert.equal(await lines('2026-12-31'), 4, 'the focus has one');
+        // Today is still marked: its cell has another colour than the workday beside it.
+        const colour = (day) => tt.run((id) => getComputedStyle(document.getElementById(id)).backgroundColor, `cell-${day}`);
+        assert.notEqual(await colour('2026-12-17'), await colour('2026-12-16'));
+      }
+    });
+  }
+
+  test('the first Tab offers to skip the clock and the tabs', async () => {
+    for (const [lang, words] of [['en', /^Skip to content$/], ['ar', /^انتقل إلى المحتوى$/]]) {
+      for (const [tab, first] of [['week', 'step-back'], ['month', 'step-back'], ['daysOff', 'add-off'], ['settings', 'plan-0']]) {
+        await tt.open({ state: everything({ lang }), tab, time });
+        await tt.browser.press('Tab');
+        assert.equal(await tt.run(() => document.activeElement.id), 'skip');
+        assert.match(await tt.text('#skip'), words);
+        await tt.browser.press('Enter');
+        assert.equal(await tt.run(() => document.activeElement.tagName), 'MAIN');
+        assert.equal(await tt.run(() => document.getElementById('app').dataset.tab), tab, 'the same page');
+        // The page can be redrawn meanwhile.
+        await tt.pass(1);
+        await tt.browser.press('Tab');
+        assert.equal(await tt.run(() => document.activeElement.id), first);
+      }
+    }
+  });
+
   test('a dialog keeps the focus inside', async () => {
     await tt.open({ state: everything(), time });
     await tt.click('#day-2026-12-15');

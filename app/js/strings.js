@@ -6,6 +6,7 @@ export const STRINGS = {
     month: 'Month',
     daysOff: 'Days off',
     settings: 'Settings',
+    skip: 'Skip to content',
 
     hello: 'Hello, {name}',
     offWork: 'Off work',
@@ -273,6 +274,7 @@ export const STRINGS = {
     month: 'الشهر',
     daysOff: 'العطل',
     settings: 'الإعدادات',
+    skip: 'انتقل إلى المحتوى',
 
     hello: 'مرحبًا {name}',
     offWork: 'خارج الدوام',

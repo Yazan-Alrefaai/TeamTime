@@ -124,15 +124,15 @@ export function toast(message, action, { stay = false } = {}) {
     'div',
     { class: 'toast-box' },
     h('span', {}, message),
-    action && h('button', { type: 'button', id: action.id, onclick: () => { hideToast(); action.run(); } }, action.label),
+    action && h('button', { type: 'button', id: action.id, 'aria-keyshortcuts': action.keys, onclick: () => { hideToast(); action.run(); } }, action.label),
   );
   document.getElementById('toast').append(box);
-  // It goes after a while, but not from under someone's mouse or keyboard.
+  // It goes after a while, but not from under someone's mouse or keyboard. A button in it takes longer to reach.
   const go = () => {
     if (box.matches(':hover, :focus-within')) toastTimer = setTimeout(go, 1000);
     else hideToast();
   };
-  if (!stay) toastTimer = setTimeout(go, 8000);
+  if (!stay) toastTimer = setTimeout(go, action ? 15_000 : 8000);
 }
 
 /**

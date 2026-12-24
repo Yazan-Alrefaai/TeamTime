@@ -77,7 +77,7 @@ function run(storage) {
       return false;
     }
   }
-  const undoTo = (before) => ({ id: 'undo', label: t('undo'), run: () => saving(() => store.replace(before)) });
+  const undoTo = (before) => ({ id: 'undo', label: t('undo'), keys: 'Control+Z Meta+Z', run: () => saving(() => store.replace(before)) });
 
   const app = {
     get state() { return store.state; },
@@ -392,9 +392,19 @@ function run(storage) {
     storage.removeItem(RULES_KEY);
     applyLanguage(store.state.lang ?? deviceLanguage());
     clock = createClock(app);
-    view = h('main', { class: 'view' });
+    view = h('main', { class: 'view', id: 'content', tabindex: -1 });
+    // The first stop for the Tab key. It doesn't change the address, because that says which page is open.
+    const skip = h('a', {
+      href: '#content',
+      class: 'skip',
+      id: 'skip',
+      onclick: (e) => {
+        e.preventDefault();
+        view.focus();
+      },
+    }, t('skip'));
     tabs = h('nav', { class: 'tabs' }, Object.keys(VIEWS).map((id) => h('a', { href: `#${id}`, id: `tab-${id}`, onclick: () => comeBack(id) }, icon(id), h('span', { 'data-label': t(id) }, t(id)))));
-    root.replaceChildren(clock.el, tabs, view);
+    root.replaceChildren(skip, clock.el, tabs, view);
     render();
   }
 
