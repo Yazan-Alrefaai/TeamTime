@@ -37,6 +37,9 @@ function pageHead(title, { step, isCurrent = true, labels } = {}, ...actions) {
   );
 }
 
+/** Whose week or month it is, only on paper: there the greeting isn't printed. */
+const paperName = ({ name }) => name && h('p', { class: 'paper-name' }, name);
+
 /** A figure with its label, and what it's out of, a bar or a note when there is one. */
 function stat(label, value, { of, bar, note } = {}) {
   return h(
@@ -118,6 +121,7 @@ export function weekView(app) {
     'section',
     { 'aria-labelledby': 'view-title' },
     backupNotice(app),
+    paperName(state),
     pageHead(dateRange(from, to, yearOf(today)), {
       step: (by) => app.go({ weekDay: by ? addDays(from, by * 7) : null }),
       isCurrent: from <= today && today <= to,
@@ -136,7 +140,7 @@ export function weekView(app) {
       ),
     ),
     total.saved > 0 && h('p', { class: 'note' }, t('savedWeek', { h: duration(total.saved) })),
-    h('p', { class: 'note' }, t('chooseDay')),
+    h('p', { class: 'note', id: 'choose-day' }, t('chooseDay')),
     installPlace(app, () => !app.installDismissed() && installOffer(app, app.dismissInstall)),
   );
 }
@@ -239,6 +243,7 @@ export function monthView(app) {
   return h(
     'section',
     { 'aria-labelledby': 'view-title' },
+    paperName(state),
     pageHead(monthName(month.from), {
       step: (by) => app.go({ monthDay: by ? addDays(by < 0 ? month.from : month.to, by) : null }),
       isCurrent: month.from <= today && !isOver,

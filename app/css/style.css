@@ -69,7 +69,7 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --canvas: #090c1d;
     --paper: #10142b;
@@ -321,6 +321,7 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-block-end: 20px; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); border-radius: var(--r-lg); background: var(--accent-soft); }
 .notice p { flex: 1 1 240px; }
 .notice b { display: block; font-weight: 600; }
+.paper-name { display: none; }
 
 .card { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); box-shadow: var(--shadow-card); overflow: hidden; }
 .card + .note, .note + .note, .offs + .note, .legend + .note { margin-block-start: 12px; }
@@ -704,4 +705,20 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { transition: none !important; animation: none !important; }
+}
+
+/* On paper: only the page itself, over the whole sheet, always in the light colours. */
+@media print {
+  @page { margin: 12mm; }
+  html { scrollbar-gutter: auto; }
+  body { background: #fff; }
+  .app, .app[data-tab] { display: block; min-block-size: 0; padding: 0; }
+  :is(.clock, .tabs, .toast, .page-actions, .arrows, .notice, .install-place, .row-more, #choose-day) { display: none !important; }
+  .view { inline-size: 100%; max-inline-size: none; padding: 0; }
+  .paper-name { display: block; font-weight: 600; }
+  :is(.card, .stat) { box-shadow: none; }
+  /* Browsers leave out backgrounds, so the calendar gets lines, and its bars say that they are needed. */
+  .cell:not([data-outside], [data-today]) { border-color: var(--line-strong); }
+  :is(.meter, .bar, .allowance-days) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :is(.stat, .calendar-row, .rows li, .total, .legend li, .off) { break-inside: avoid; }
 }

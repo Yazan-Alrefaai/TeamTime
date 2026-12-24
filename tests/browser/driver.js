@@ -212,9 +212,10 @@ async function openChromium(name, path) {
         await send('Emulation.setTouchEmulationEnabled', { enabled: phone });
         await evaluate('new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); })');
       },
-      /** Settings of the computer: a light or dark theme, less motion, and high contrast. */
-      async settings({ scheme = 'light', lessMotion = false, highContrast = false } = {}) {
+      /** Settings of the computer: a light or dark theme, less motion, and high contrast. Or the page as it is on `paper`. */
+      async settings({ scheme = 'light', lessMotion = false, highContrast = false, paper = false } = {}) {
         await send('Emulation.setEmulatedMedia', {
+          media: paper ? 'print' : '',
           features: [
             { name: 'prefers-color-scheme', value: scheme },
             { name: 'prefers-reduced-motion', value: lessMotion ? 'reduce' : 'no-preference' },
@@ -229,6 +230,11 @@ async function openChromium(name, path) {
         const part = clip && { clip: { ...clip, x: clip.x + left, y: clip.y + top, scale: 1 } };
         const { data } = await send('Page.captureScreenshot', { format: 'png', ...part });
         return Buffer.from(data, 'base64');
+      },
+      /** How many sheets of A4 the page takes when it is printed. */
+      async sheets() {
+        const { data } = await send('Page.printToPDF', { paperWidth: 8.27, paperHeight: 11.69, preferCSSPageSize: true });
+        return Buffer.from(data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g).length;
       },
       /** What the browser tells a screen reader: a { role, name } for everything on the page. */
       async spoken() {
