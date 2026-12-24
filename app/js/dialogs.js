@@ -179,6 +179,8 @@ export function openDay(app, day) {
     if (active && activeIn == null) activeProblem = 'missing';
     else if (active && msAt(day, activeIn) > now) activeProblem = 'future';
     else if (stopped) activeProblem = problems.at(-1);
+    // Its start was moved into hours that were there already.
+    else if (active && activeIn !== active.in && problems.some((p, i) => p === 'overlap' && savedBefore.some(isSame(entries[i])))) activeProblem = 'overlap';
     if (activeProblem || rowProblems.some(Boolean)) {
       draw();
       asked = [...asked, ...checked.filter((_, i) => problems[i] === 'veryLong')];
@@ -309,8 +311,15 @@ export function openForgotten(app, { oncancel }) {
   input.addEventListener('input', measure);
   measure();
 
-  // Someone who sees this at work the next morning needs today's clock too.
-  const startNow = active.day < dayOf(now) && h('input', { type: 'checkbox', id: 'start-now' });
+  // Someone who sees this at work the next morning needs today's clock too. The dialog may be there since the evening.
+  const startNow = h('input', { type: 'checkbox', id: 'start-now' });
+  const startLine = h('label', { class: 'check' }, startNow, h('span', {}, t('startNow')));
+  const offerStart = () => { startLine.hidden = active.day >= dayOf(Date.now()); };
+  offerStart();
+  const offering = setInterval(() => {
+    if (startLine.isConnected) offerStart();
+    else clearInterval(offering);
+  }, 1000);
 
   // If the app stopped being open well before now, but less than a day after the start, offer that time.
   const seen = app.lastSeen();
@@ -332,7 +341,7 @@ export function openForgotten(app, { oncancel }) {
       lastOpen,
       result,
       error,
-      startNow && h('label', { class: 'check' }, startNow, h('span', {}, t('startNow'))),
+      startLine,
     ],
     submitLabel: t('saveHours'),
     submit() {
@@ -343,7 +352,7 @@ export function openForgotten(app, { oncancel }) {
         input.focus();
         return false;
       }
-      return app.stopWith(e, undefined, startNow && startNow.checked);
+      return app.stopWith(e, undefined, !startLine.hidden && startNow.checked);
     },
     // Nobody is still working after a whole day, and a clock kept on from there would only record nonsense.
     secondary: elapsed(active, now) < DAY_MINUTES && {

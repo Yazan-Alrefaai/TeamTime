@@ -268,10 +268,19 @@ describe('forgetting to start or stop', () => {
     assert.deepEqual([saved.active.day, saved.active.in, saved.days], ['2026-12-16', 540, {}]);
   });
 
-  test('today’s clock is not offered while the clock still runs from today', async () => {
-    await tt.open({ state: running(TODAY, 300), time: '18:05' });
+  // TeamTime was left open, so it asked in the evening, and the person answers the next morning.
+  test('today’s clock is offered once the day after has come, also in a dialog that was already there', async () => {
+    await tt.open({ state: running(TODAY, 540), time: '22:05' });
     await tt.until(() => document.querySelector('dialog[open] #left-at'));
-    assert.equal(await tt.has('#start-now'), false);
+    assert.equal(await tt.run(() => document.getElementById('start-now').checkVisibility()), false);
+    await tt.pass(625);
+    await tt.until(() => document.getElementById('start-now').checkVisibility());
+    await tt.fill('#left-at', '17:00');
+    await tt.click('#start-now');
+    await tt.submit();
+    await tt.noDialog();
+    const { active, days } = await tt.saved();
+    assert.deepEqual([active.day, active.in, days], ['2026-12-18', 510, { [TODAY]: [{ in: 540, out: 1020 }] }]);
   });
 
   test('the time someone left can be after TeamTime asked', async () => {
@@ -361,6 +370,13 @@ describe('correcting a day', () => {
       await tt.submit();
       assert.equal(await focused(), box, `running, ${start}–${end}`);
     }
+
+    // The clock's start, the third box, is moved into hours that were there already.
+    await tt.open({ state: person({ active: { day: TODAY, in: 570 }, days: { [TODAY]: [{ in: 480, out: 540 }] } }), time: '10:00' });
+    await tt.click('#fix-day');
+    await tt.fill(startOf(2), '08:30');
+    await tt.submit();
+    assert.equal(await focused(), 2, 'running, into other hours');
   });
 
   test('an end that makes a day very long is asked about, and saved the second time', async () => {
