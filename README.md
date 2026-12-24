@@ -23,11 +23,12 @@ The TeamTime link is **https://yazan-alrefaai.github.io/TeamTime/**.
 ### Windows or Mac: Microsoft Edge or Google Chrome (recommended)
 
 1. Open the TeamTime link in Edge or Chrome.
-2. Click **Install** on the TeamTime page, or the install icon at the right end of the address bar.
-3. Keep TeamTime where you can find it:
+2. Set up your week. It's one screen, and most of it is filled in already.
+3. Click **Install** in the **Install TeamTime** box at the bottom of the Week page, or the install icon at the right end of the address bar. If you chose **Not now**, the box is still in **Settings**.
+4. Keep TeamTime where you can find it:
    - **Windows:** while TeamTime is open, right-click its icon in the taskbar and choose **Pin to taskbar**.
    - **Mac:** while TeamTime is open, right-click its icon in the Dock and choose **Options > Keep in Dock**.
-4. Optional: for an icon on the Windows desktop, find TeamTime in the Start menu's list of all apps and drag it onto the desktop. Edge also offers **Create desktop shortcut** right after you install.
+5. Optional: for an icon on the Windows desktop, find TeamTime in the Start menu's list of all apps and drag it onto the desktop. Edge also offers **Create desktop shortcut** right after you install.
 
 ### Mac: Safari
 
@@ -58,16 +59,17 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 
 - **Start work / Stop work** is the big button. You can close TeamTime while you work: the clock keeps counting.
 - **Week** shows each day's hours next to its plan. **Month** shows what you've worked, what's still to work and about how much that is a day, your free hours, and a calendar with a total for each week.
-- **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (vacation or sick). For today, click **Edit today's hours** under the big button.
+- **Fix a day:** click a day to change its times, add hours you forgot, or mark it as a day off (holiday, vacation or sick). For today, click **Edit today's hours** under the big button.
 - **Forgot to start?** Press **Start work**, click **Edit today's hours** and change the start time to when you arrived. If you've already left, use **Add hours** there instead.
 - **Forgot a whole day?** Click it. Once TeamTime knows your hours from three days, it offers your usual start and that day's planned hours, for example **Use 9:00 AM – 5:00 PM, your usual hours**.
 - **Forgot to stop?** Click **Edit today's hours** and type the time you left in the empty box after the start time. The clock stops at that time. TeamTime also asks what time you left when the clock has run for 12 hours, or 3 hours past the day's plan if that's later, and can suggest the time TeamTime was last open. A clock left running for days counts as 24 hours at most until you answer.
 - **Made a mistake?** When you start, stop, change a day or change a day off, a message offers **Undo** for a few seconds. **Ctrl + Z** (on a Mac, **Cmd + Z**) does the same.
 - **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too, including days you took earlier in the year, before you started counting: the page shows how many vacation days you've taken this year, how many are coming up and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
 - **Your rules:** your planned hours, vacation days a year, free hours a month and the holidays your office takes are in **Settings**.
-- **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
+- **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. In your first week, the Week page has a link there. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
 - **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals.
 - **Language:** English or Arabic, in Settings.
+- **This guide:** **How TeamTime works**, at the bottom of **Settings**, opens it.
 
 Eid dates come from the Umm al-Qura calendar. The announced date can be a day earlier or later. When it is, choose the holiday in **Days off** and correct its dates.
 
@@ -94,7 +96,7 @@ Eid dates come from the Umm al-Qura calendar. The announced date can be a day ea
 
 - TeamTime saves everything in your browser, on your computer. There are no accounts, and nothing is sent to your team lead or anyone else. TeamTime only downloads the app itself and the team settings.
 - Nothing syncs between computers or browsers. Use TeamTime on one computer, in one browser.
-- **Save a backup** (**Settings > Save backup**) every few weeks. Always save one before you change computers or browsers, or clear your browser's data, because clearing it deletes TeamTime's hours too. TeamTime reminds you when your last backup is more than 30 days old.
+- **Save a backup** (**Settings > Save backup**) every few weeks. Always save one before you change computers or browsers, or clear your browser's data, because clearing it deletes TeamTime's hours too. Once you have hours on 10 days, the Week page reminds you when your last backup is 30 days old. If you never saved one, it counts from the first day you recorded.
 - **To move to another computer:** save a backup on the old one, install TeamTime on the new one, then choose **Restore backup**. It's on the first screen and in Settings.
 
 ## Using TeamTime at another company
@@ -104,7 +106,7 @@ TeamTime works for any company. Everything that differs between companies is set
 - the hours planned for each weekday, and the day the week starts
 - vacation days a year, or **Don't count**
 - free hours a month, or **None**
-- the festivals your office takes, and for how many days
+- the holidays your office takes, and for how many days
 
 Add your country's or company's own holidays, such as a national day, in **Days off**: choose **Holiday** and tick **Repeats every year**. You only do this once.
 
@@ -112,7 +114,7 @@ Add your country's or company's own holidays, such as a national day, in **Days 
 
 One person sets up TeamTime with the company's rules, opens **Settings > Share your rules** and clicks **Copy link**. Then they send the link to the others, by email or in a chat.
 
-- **Someone new** who opens the link starts setup with the rules filled in: planned hours, the day the week starts, vacation days, free hours, festivals, and the holidays added in **Days off**. They can still change anything.
+- **Someone new** who opens the link starts setup with the rules filled in: planned hours, the day the week starts, vacation days, free hours, the holidays your office takes, and the ones added in **Days off**. They can still change anything.
 - **Someone who already uses TeamTime** sees the rules first and chooses **Use these rules**. Their hours, vacations and sick days stay as they are, and the new planned hours start this week.
 - The link has no names, hours, vacations or sick days in it. The rules are in the part after `#`, which browsers never send to a server.
 - Open the link in the browser where you use TeamTime. Links from email and chats open in your default browser, so if TeamTime is in another one, copy the link there. With Safari on a Mac, links open in Safari rather than in the Dock app, so enter the rules by hand there.
@@ -216,23 +218,30 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 **التثبيت على ويندوز أو ماك مع Edge أو Chrome (الطريقة المفضّلة):**
 
 1. افتح رابط TeamTime: https://yazan-alrefaai.github.io/TeamTime/
-2. اضغط «تثبيت» في الصفحة، أو أيقونة التثبيت في آخر شريط العنوان.
-3. ثبّت أيقونته في شريط المهام على ويندوز، أو في الـDock على ماك.
+2. جهّز أسبوعك في الشاشة الأولى، ومعظمها معبّأ مسبقًا.
+3. اضغط «تثبيت» في مربع «ثبّت TeamTime» أسفل صفحة «الأسبوع»، أو أيقونة التثبيت في آخر شريط العنوان. وإذا اخترت «ليس الآن»، فستجد المربع أيضًا في «الإعدادات».
+4. ثبّت أيقونته في شريط المهام على ويندوز، أو في الـDock على ماك.
 
 **على ماك مع Safari:** تحتاج macOS Sonoma أو أحدث. اختر File > Add to Dock، ثم افتح TeamTime من الـDock وأكمل الإعداد هناك. لا تستخدمه في تبويب Safari عادي: إذا استخدمت Safari سبعة أيام دون أن تفتح TeamTime، فقد يحذف Safari كل ما حفظه.
 
 **أيقونة على سطح المكتب في ويندوز:** ابحث عن TeamTime في قائمة «ابدأ» ضمن كل التطبيقات، واسحبه إلى سطح المكتب.
 
-**نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العدّاد عنده. وإذا نسيت يومًا كاملًا، فاختره من صفحة «الأسبوع» أو «الشهر»، وسيقترح عليك TeamTime ساعاتك المعتادة بعد أن يعرفها من ثلاثة أيام.
+**نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العدّاد عنده. وإذا نسيت يومًا كاملًا، فاختره من صفحة «الأسبوع» أو «الشهر»، وسيقترح عليك TeamTime ساعاتك المعتادة بعد أن يعرفها من ثلاثة أيام. وإذا ظل العدّاد يعمل 12 ساعة، أو تجاوز خطة اليوم بثلاث ساعات إن كان ذلك أبعد، يسألك TeamTime متى غادرت.
 
 **أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك.
 
-**التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف.
+**التذكير:** فعّل «ذكّرني ببدء الدوام وإنهائه» من «الإعدادات»، فيصلك إشعار إذا مضى ربع ساعة على وقت بدايتك المعتاد والعدّاد لا يعمل، وإشعار آخر عندما تكتمل ساعات اليوم المخططة. يجب أن يبقى TeamTime مفتوحًا، ولو في الخلفية. ولا يعمل التذكير على الهواتف. وفي أسبوعك الأول تجد رابطًا إليه في صفحة «الأسبوع».
 
 **الإجازات والساعات الحرة:** حدّد من «الإعدادات» عدد أيام إجازتك في السنة وساعاتك الحرة في الشهر. تُحسب الإجازة في أيام عملك فقط، ولا تُحسب العطل والإجازات المرضية، وتعرض صفحة «العطل» ما أخذته وما هو قادم وما تبقى لك. أما الساعات الحرة فتغطي ما ينقصك من ساعات الشهر، كالمغادرة المبكرة، ولا تنتقل إلى الشهر التالي.
 
-**لأي شركة:** يضبط كل شخص ساعاته وإجازاته والعطل التي يأخذها مكتبه من «الإعدادات». وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة» وفعّل «تتكرر كل عام».
+**تواريخ الأعياد:** تُحسب كل عام، والعيدان حسب تقويم أم القرى. وقد يتقدم التاريخ المعلن يومًا أو يتأخر، وعندها اختر العيد من صفحة «العطل» وصحّح تاريخه.
+
+**التصدير واللغة:** في صفحة «الشهر» زر «تصدير إلى Excel»، وهو يحفظ جدولًا فيه أوقات البداية والنهاية وساعات كل يوم والمجاميع. ويمكنك اختيار العربية أو الإنجليزية من «اللغة» في «الإعدادات».
+
+**لأي شركة:** يضبط كل شخص ساعاته وإجازاته والعطل التي يأخذها مكتبه من «الإعدادات». وأضف العطل الوطنية أو عطل شركتك من صفحة «العطل»: اختر «عطلة رسمية» وفعّل «تتكرر كل عام».
 
 **شارك قواعد عملك:** من «الإعدادات» اضغط «نسخ الرابط» في قسم «شارك قواعد عملك»، وأرسل الرابط إلى زملائك. من يفتحه لأول مرة يبدأ بقواعدك جاهزة، ومن يستخدم TeamTime من قبل يُسأل أولًا وتبقى ساعاته كما هي. لا يحتوي الرابط على أسماء أو ساعات أو إجازات.
 
-**بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة».
+**بياناتك:** تبقى ساعاتك على جهازك وفي هذا المتصفح فقط، ولا تُرسل إلى أحد. لا تنتقل بياناتك بين الأجهزة أو المتصفحات من تلقاء نفسها، فاستخدم TeamTime على جهاز واحد وفي متصفح واحد. من «الإعدادات» اضغط «حفظ نسخة» كل بضعة أسابيع، وقبل الانتقال إلى جهاز أو متصفح آخر. وعلى الجهاز الجديد اضغط «استعادة نسخة». وبعد أن تسجّل ساعات عشرة أيام، تذكّرك صفحة «الأسبوع» إذا مرّ 30 يومًا دون نسخة جديدة.
+
+**هذا الدليل:** يفتحه رابط «كيف يعمل TeamTime» في أسفل «الإعدادات».

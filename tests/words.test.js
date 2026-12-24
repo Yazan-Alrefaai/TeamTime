@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FESTIVALS } from '../app/js/daysoff.js';
 import { STRINGS } from '../app/js/strings.js';
@@ -78,6 +79,21 @@ test('a list, a page and a kind of day off each have a name of their own', () =>
     assert.doesNotMatch(ar[key], /الأعياد/, key);
   }
   assert.match(en.usualDates, /worked.out/);
+});
+
+test('the guide uses the names the app shows, and tells Arabic readers the essentials too', () => {
+  const guide = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const [english, arabic] = guide.split('## بالعربية');
+  const texts = Object.values(STRINGS.ar);
+  // «ابدأ» is the Start menu of Windows.
+  const quoted = [...arabic.matchAll(/«([^»]+)»/g)].map(([, text]) => text).filter((text) => text !== 'ابدأ');
+  assert.deepEqual(quoted.filter((text) => !texts.includes(text)), []);
+  for (const key of ['exportMonth', 'language', 'daysOff', 'installTitle', 'guide']) assert.ok(quoted.includes(STRINGS.ar[key]), key);
+  assert.match(arabic, /12 ساعة/);
+  assert.match(arabic, /لا تنتقل بياناتك بين الأجهزة/);
+  assert.match(english, /\(holiday, vacation or sick\)/);
+  // Only the parts about team.json, which has a setting with that name, speak of festivals.
+  assert.doesNotMatch(english.split('### Your own copy of TeamTime')[0], /festival/i);
 });
 
 test('every kind of day is described in words, for people who can’t see its building or its bar', () => {
