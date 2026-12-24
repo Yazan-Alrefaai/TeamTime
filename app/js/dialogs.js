@@ -1,6 +1,6 @@
 // Dialogs for correcting a day, adding days off and closing a forgotten clock.
 
-import { addDays, dayOf, daysBetween, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
+import { addDays, dayOf, daysBetween, eachDay, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
 import { daysOffByDay, everyYearFrom, listDaysOff } from './daysoff.js';
 import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
@@ -194,8 +194,34 @@ export function openDayOff(app, entry) {
   first.addEventListener('change', () => {
     const { from, to } = chosen();
     if (isDay(from) && (!lastChosen || from > to)) last.value = addDays(from, lastChosen ? 0 : length);
+    showClashes();
   });
-  last.addEventListener('change', () => { lastChosen = true; });
+  last.addEventListener('change', () => {
+    lastChosen = true;
+    showClashes();
+  });
+
+  /** Days that are already off, or that have hours, are usually a slip. Saying so is enough: it can be meant. */
+  const clashes = h('div', { id: 'off-clashes', class: 'clashes', 'aria-live': 'polite' });
+  function showClashes() {
+    const { from, to } = chosen();
+    clashes.replaceChildren();
+    // Someone still typing a year can be centuries away for a moment.
+    if (!isDay(from) || !isDay(to) || to < from || daysBetween(from, to) > 366) return;
+    const { state, team } = app;
+    // A shared holiday often lies inside someone's vacation, so only their own days off are compared with the others.
+    const off = shared ? new Map() : daysOffByDay({ ...state, daysOff: state.daysOff.filter((d) => d.id !== saved?.id) }, team, from, to);
+    const worked = eachDay(from, to).filter((day) => state.days[day]?.length);
+    const say = (days) => {
+      const [start, end] = [days[0], days.at(-1)];
+      return daysBetween(start, end) === days.length - 1 ? dateRange(start, end, yearOf(today)) : countDays(days.length);
+    };
+    const taken = [...off.keys()].sort();
+    const names = listOf([...new Set(taken.map((day) => dayOffName(off.get(day))))]);
+    if (taken.length) clashes.append(h('p', { class: 'note' }, t('alreadyOff', { days: say(taken), names })));
+    if (worked.length) clashes.append(h('p', { class: 'note' }, t('alreadyWorked', { days: say(worked) })));
+  }
+  showClashes();
 
   function submit() {
     const dates = chosen();
@@ -241,6 +267,7 @@ export function openDayOff(app, entry) {
       !shared && field(t('nameLabel'), name),
       h('div', { class: 'pair' }, field(t('firstDay'), first), field(t('lastDay'), last)),
       error,
+      clashes,
       !shared && h('label', { class: 'check' }, yearly, h('span', {}, since && since < yearOf(entry.from) ? t('everyYearSince', { year: since }) : t('everyYear'))),
       saved?.yearly && button(t('notThisYear'), () => {
         app.changeHoliday(entry, null);

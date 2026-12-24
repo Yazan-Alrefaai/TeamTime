@@ -778,6 +778,37 @@ describe('days off', () => {
     assert.equal((await tt.saved()).daysOff.length, 1);
   });
 
+  test('days that are already off, or have hours, are pointed out before saving', async () => {
+    const trip = { id: 'a', name: 'Trip', kind: 'vacation', from: '2026-12-20', to: '2026-12-24', yearly: false };
+    await tt.open({ state: person({ daysOff: [trip] }), tab: 'daysOff' });
+    await tt.click('#add-off');
+    assert.equal(await tt.text('#off-clashes'), '');
+    await tt.fill('#off-from', '2026-12-21');
+    await tt.fill('#off-to', '2026-12-23');
+    assert.match(await tt.text('#off-clashes'), /^Already off on December 21 – 23: Trip\.$/);
+    // Sunday to Wednesday have hours, and Christmas on the 25th is a day off too.
+    await tt.fill('#off-from', '2026-12-14');
+    await tt.fill('#off-to', '2026-12-25');
+    assert.match(await tt.text('#off-clashes'), /^Already off on December 20 – 25: Trip and Christmas\. You recorded hours on December 14 – 16\.$/);
+    await tt.fill('#off-from', '2026-12-29');
+    assert.equal(await tt.text('#off-clashes'), '');
+    // It is only a note: the days can still be saved.
+    await tt.fill('#off-from', '2026-12-14');
+    await tt.fill('#off-to', '2026-12-16');
+    await tt.submit();
+    await tt.noDialog();
+    assert.equal((await tt.saved()).daysOff.length, 2);
+
+    // Days off don't clash with themselves. A holiday inside a vacation is fine, but one on days with hours may be a slip.
+    await tt.click(rowOf('own:a'));
+    assert.equal(await tt.text('#off-clashes'), '');
+    await tt.click('dialog footer .btn:not(.btn-danger-quiet, .btn-main)');
+    await tt.noDialog();
+    await tt.click(rowOf('christmas@2026'));
+    await tt.fill('#off-from', '2026-12-16');
+    assert.equal(await tt.text('#off-clashes'), 'You recorded hours on December 16.');
+  });
+
   test('a missing date is named', async () => {
     await tt.open({ state: person(), tab: 'daysOff' });
     await tt.click('#add-off');

@@ -157,6 +157,7 @@ for (const [lang, language] of [['en', 'English'], ['ar', 'Arabic']]) {
       ['today, off work', day({ active: null }), 'week', '#fix-day'],
       ['a new day off', usual(lang), 'daysOff', '#add-off'],
       ['a day off with a long name', extreme(lang), 'daysOff', '[id="off-own%3Avacation"]'],
+      ['a day off that repeats, on days with hours', day({ daysOff: [{ id: 'y', name: '', kind: 'holiday', from: '2025-12-14', to: '2025-12-20', yearly: true }], marks: { '2026-12-18': 'sick' } }), 'daysOff', '[id="off-own%3Ay%402026"]'],
       ['erasing everything', usual(lang), 'settings', '#erase'],
       ['a forgotten stop', forgotten, 'week', null],
       ['rules from a link', usual(lang), rulesLink(rulesOf(extreme(lang), TODAY), ''), null],

@@ -522,6 +522,8 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 .entries-sum { margin-block: -2px 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .entries-sum:empty { display: none; }
 .pair { display: flex; flex-wrap: wrap; gap: 16px; }
+.clashes:empty { display: none; }
+.clashes .note { margin: 0; }
 .share { display: flex; flex-wrap: wrap; gap: 8px; }
 .share input { flex: 1 1 16em; min-inline-size: 0; color: var(--soft); font-size: 14px; }
 .rules { margin: 4px 0 12px; }
