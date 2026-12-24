@@ -66,7 +66,7 @@ TeamTime works in a Firefox tab. To have it in its own window, use Edge or Chrom
 - **Days off:** the holidays your office takes are filled in for you, and their dates are worked out every year, including Eid and Easter. Add your vacations there too, including days you took earlier in the year, before you started counting: the page shows how many vacation days you've taken this year, how many are coming up and how many are left. If your office takes a holiday on other days, move it. To work through it one year, skip it for that year.
 - **Your rules:** your planned hours, vacation days a year, free hours a month and the holidays your office takes are in **Settings**.
 - **Reminders:** tick **Remind me to start and stop** in **Settings**. You get a notification when your usual start was 15 minutes ago and the clock isn't running, and when the day's planned hours are done. See [If a reminder doesn't come](#if-a-reminder-doesnt-come).
-- **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals.
+- **Export for Excel:** on the Month page, this saves a spreadsheet with every start and end time, the hours for each day, and the totals. Below the table it says whose month it is, how far ahead of or behind the plan, and how many free hours were used.
 - **Language:** English or Arabic, in Settings.
 
 Eid dates come from the Umm al-Qura calendar. The announced date can be a day earlier or later. When it is, choose the holiday in **Days off** and correct its dates.
@@ -226,6 +226,8 @@ Two settings help: `BROWSER` (`edge` or `chrome`) chooses the browser, and `SLOW
 **نسيت أن تبدأ الدوام أو تنهيه؟** اضغط «تعديل ساعات اليوم» تحت الزر الكبير. إذا نسيت البدء، فاضغط «ابدأ الدوام» ثم غيّر وقت البداية إلى وقت وصولك. وإذا نسيت الإنهاء، فاكتب وقت مغادرتك في الخانة الفارغة بعد وقت البداية، وسيتوقف العدّاد عنده. وإذا نسيت يومًا كاملًا، فاختره من صفحة «الأسبوع» أو «الشهر»، وسيقترح عليك TeamTime ساعاتك المعتادة بعد أن يعرفها من ثلاثة أيام.
 
 **أسابيع وأشهر أخرى:** تنقلك الأسهم في صفحتي «الأسبوع» و«الشهر» إلى أسبوع أو شهر آخر، واختيار الصفحة من جديد يعيدك إلى اليوم.
+
+**تصدير إلى Excel:** من صفحة «الشهر» تحفظ جدولًا بكل أوقات البداية والنهاية وساعات كل يوم والمجموع. وتحت الجدول اسمك والشهر، ومدى تقدمك أو تأخرك عن الخطة، وما استخدمته من ساعاتك الحرة.
 
 **أخطأت؟** بعد كل بدء أو إنهاء أو تعديل ليوم أو عطلة تظهر رسالة فيها زر «تراجع» لبضع ثوانٍ. ويمكنك أيضًا الضغط على Ctrl + Z، أو Cmd + Z على ماك.
 

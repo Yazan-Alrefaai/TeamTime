@@ -526,7 +526,7 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 .toast { position: fixed; inset: auto 12px calc(var(--bar) + env(safe-area-inset-bottom) + 12px); z-index: 10; display: grid; justify-items: center; pointer-events: none; }
 .toast-box { display: flex; align-items: center; gap: 16px; max-inline-size: 520px; padding-block: 8px; padding-inline: 16px 8px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 14px; box-shadow: var(--shadow-float); pointer-events: auto; animation: rise .25s ease-out; }
 [data-tab="setup"] + .toast { inset-block-end: calc(112px + env(safe-area-inset-bottom)); }
-.toast-box span { padding-block: 6px; }
+.toast-box span { padding-block: 6px; overflow-wrap: anywhere; }
 .toast-box button { min-block-size: 36px; padding: 4px 14px; border: 0; border-radius: var(--r-sm); background: var(--lit); color: #10164a; font-weight: 700; cursor: pointer; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes fade { from { opacity: 0; } }

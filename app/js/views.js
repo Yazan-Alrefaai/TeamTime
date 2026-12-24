@@ -212,6 +212,17 @@ function freeHours({ free, freeUsed }, isOver) {
   });
 }
 
+/** What the page says about the month, for whoever gets the Excel file. */
+function monthSummary(name, month, total, compared) {
+  const { free, freeUsed, saved } = total;
+  return [
+    [name, monthName(month.from)].filter(Boolean).join(t('comma')),
+    compared,
+    free > 0 && isPlanned(total) && t('exportFree', { used: duration(freeUsed), left: duration(free - freeUsed), free: duration(free) }),
+    saved > 0 && t('savedMonth', { h: duration(saved) }),
+  ].filter(Boolean);
+}
+
 export function monthView(app) {
   const { state, team, now } = app;
   const today = dayOf(now);
@@ -222,6 +233,7 @@ export function monthView(app) {
   const days = grid.filter((d) => d.day >= month.from && d.day <= month.to);
   const total = withFreeTime(sumUp(days, today), state.freeMinutes);
   const isOver = month.to < today;
+  const compared = month.from <= today && isPlanned(total) && (total.worked > 0 || total.target > 0) && standing(total, isOver);
   const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7));
   const off = listDaysOff(state, team, month.from, month.to);
   return h(
@@ -231,14 +243,14 @@ export function monthView(app) {
       step: (by) => app.go({ monthDay: by ? addDays(by < 0 ? month.from : month.to, by) : null }),
       isCurrent: month.from <= today && !isOver,
       labels: { previous: t('previousMonth'), next: t('nextMonth'), current: t('goThisMonth') },
-    }, button(t('exportMonth'), () => app.exportMonth(month, days), { id: 'export', iconName: 'download' })),
+    }, button(t('exportMonth'), () => app.exportMonth(month, days, monthSummary(state.name, month, total, compared)), { id: 'export', iconName: 'download' })),
     h(
       'div',
       { class: 'stats' },
       stat(t('workedLabel'), duration(total.worked), {
         of: total.target > 0 && duration(total.target),
         bar: meter(total.worked, total.target),
-        note: month.from <= today && isPlanned(total) && (total.worked > 0 || total.target > 0) && standing(total, isOver),
+        note: compared,
       }),
       monthAhead(days, today, isOver),
       state.freeMinutes > 0 && isPlanned(total) && freeHours(total, isOver),

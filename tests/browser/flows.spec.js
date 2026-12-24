@@ -844,6 +844,60 @@ describe('the rest', () => {
     assert.ok(file.size > 2000);
   });
 
+  /** The texts in column A of the exported sheet below the table. The archive isn't compressed. */
+  const summary = async () => {
+    await tt.run(() => { globalThis.test.files.length = 0; });
+    await tt.click('#export');
+    await tt.until(() => globalThis.test.files.length === 1);
+    const sheet = await tt.run(() => globalThis.test.files[0].text());
+    const texts = [...sheet.matchAll(/<c r="A\d+"[^>]*><is><t>(.*?)<\/t>/g)].map(([, text]) => text.replace(/\s/g, ' '));
+    return texts.slice(texts.findIndex((text) => /^(Total|المجموع)$/.test(text)) + 1);
+  };
+
+  test('the Excel file says whose month it is and how it stands, the same as the page', async () => {
+    const state = person({ marks: { '2026-12-21': 'sick' } });
+    await tt.open({ state, tab: 'month' });
+    assert.match(await tt.text('main'), /10m ahead of plan.*Days off took 8h 30m off this month/);
+    assert.deepEqual(await summary(), [
+      'Sami, December 2026', '10m ahead of plan', 'Free hours: 0h used, 4h left of 4h', 'Days off took 8h 30m off this month.',
+    ]);
+
+    await tt.open({ state: person({ days: { '2026-12-13': [{ in: 540, out: 870 }] }, name: '' }), tab: 'month', day: '2026-12-15' });
+    assert.deepEqual((await summary()).slice(0, 3), ['December 2026', '4h 30m behind plan, after 4h free hours', 'Free hours: 4h used, 0h left of 4h']);
+
+    // A month that hasn't begun has nothing to compare yet, and one without a plan never does.
+    await tt.click('#step-on');
+    assert.deepEqual((await summary())[1], 'Free hours: 0h used, 4h left of 4h');
+    await tt.open({ state: person({ plans: [{ from: '2026-12-13', minutes: Array(7).fill(0) }] }), tab: 'month' });
+    assert.deepEqual(await summary(), ['Sami, December 2026']);
+  });
+
+  test('saving a file says so, with its name', async () => {
+    await tt.open({ state: person({ lang: 'ar', name: 'سامي' }), tab: 'month' });
+    await tt.click('#switch'); // Its message is on the screen when the file is saved.
+    await tt.click('#export');
+    await tt.shows('#toast', /TeamTime-سامي-2026-12\.xlsx/);
+    assert.equal(await tt.has('#undo'), false);
+    await tt.open({ state: person(), tab: 'settings' });
+    await tt.click('#save-backup');
+    await tt.shows('#toast', /Backup saved: .*TeamTime-backup-2026-12-17\.json/);
+  });
+
+  test('a file that was not shared is not called saved', async () => {
+    await tt.open({ state: person(), tab: 'month', size: [390, 844], phone: true });
+    await tt.run(() => {
+      globalThis.asked = 0;
+      navigator.canShare = () => true;
+      navigator.share = async () => {
+        globalThis.asked += 1;
+        throw new DOMException('', 'AbortError');
+      };
+    });
+    await tt.click('#export');
+    await tt.until(() => globalThis.asked === 1);
+    assert.equal(await tt.text('#toast'), '');
+  });
+
   test('the arrows move between weeks, and the button comes back', async () => {
     await tt.open({ state: person() });
     const title = await tt.text('#view-title');

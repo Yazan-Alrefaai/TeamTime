@@ -23,6 +23,9 @@ const VIEWS = { week: weekView, month: monthView, daysOff: daysOffView, settings
 const root = document.getElementById('app');
 const version = document.querySelector('meta[name=version]').content;
 
+/** A file's name in a sentence, read from left to right in Arabic too, the way the computer shows it. */
+const inLine = (fileName) => `\u2066${fileName}\u2069`;
+
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 // Safari has no install button, only a menu item, and the installed copy starts with empty storage.
@@ -146,22 +149,26 @@ function run(storage) {
       });
     },
 
-    async exportMonth(month, days) {
+    async exportMonth(month, days, summary) {
       const who = store.state.name.replace(/[\\/:*?"<>|\s]+/g, '-');
       const name = month.from.slice(0, 7);
       const file = monthWorkbook(days, {
         date: t('dateLabel'), day: t('dayLabel'), in: t('startTime'), out: t('endTime'), hours: t('hoursTitle'), planned: t('plannedLabel'),
         note: t('noteLabel'), total: t('total'), nextDay: t('nextDay'), running: t('stillRunning'), weekday: weekdayName, dayOff: dayOffName,
-      }, { name, rightToLeft: document.documentElement.dir === 'rtl' });
-      await saveFile(`${['TeamTime', who, name].filter(Boolean).join('-')}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', file);
+      }, { name, summary, rightToLeft: document.documentElement.dir === 'rtl' });
+      const fileName = `${['TeamTime', who, name].filter(Boolean).join('-')}.xlsx`;
+      const saved = await saveFile(fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', file);
+      if (saved) toast(t('exported', { file: inLine(fileName) }));
     },
 
     async saveBackup() {
       const now = Date.now();
       const text = toBackup({ ...store.state, lastBackup: now }, new Date(now).toISOString());
-      if (await saveFile(`TeamTime-backup-${dayOf(now)}.json`, 'application/json', text)) {
-        app.update((s) => { s.lastBackup = now; });
+      const fileName = `TeamTime-backup-${dayOf(now)}.json`;
+      if (await saveFile(fileName, 'application/json', text)) {
+        const noted = app.update((s) => { s.lastBackup = now; });
         render();
+        if (noted) toast(t('backupSaved', { file: inLine(fileName) }));
       }
     },
     async chooseBackup() {

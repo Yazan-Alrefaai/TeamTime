@@ -60,6 +60,15 @@ test('the month file has one row per entry, real dates and times, and adds up', 
   assert.deepEqual([cells.A8, minutes('E8'), minutes('F8')], ['Total', 600 + 415 + 210, 600 + 420 + 360 + 360]);
 });
 
+test('what the month page says comes below the total, and changes no sum', () => {
+  const days = daysIn(state, TEAM, '2026-12-06', '2026-12-10', Date.UTC(2026, 11, 20));
+  const sheet = (summary) => unzip(monthWorkbook(days, WORDS, { name: '2026-12', rightToLeft: false, summary }))['xl/worksheets/sheet1.xml'];
+  const cells = cellsOf(sheet(['Sami, December 2026', '10m ahead of plan']));
+  assert.deepEqual([cells.A8, cells.A9, cells.A10, cells.A11, cells.A12], ['Total', undefined, 'Sami, December 2026', '10m ahead of plan', undefined]);
+  assert.deepEqual([cells.E8, cells.F8], [cellsOf(sheet()).E8, cellsOf(sheet()).F8]);
+  assert.match(sheet(['x']), /<f>SUM\(E2:E7\)<\/f>/);
+});
+
 test('a running clock is in the month file with its hours so far', () => {
   const now = Date.UTC(2026, 11, 10, 12);
   const running = { ...state, days: {}, marks: {}, active: { day: '2026-12-10', in: 540, since: now - 90 * 60_000 } };
