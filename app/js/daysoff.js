@@ -71,10 +71,12 @@ export function nextFestival(id, from) {
 }
 
 const ORDER = ['mark', 'festival', 'team', 'own'];
+// Among the person's own: a holiday or a sick day inside their vacation isn't a vacation day.
+const KIND_ORDER = ['holiday', 'sick', 'vacation'];
 
 /**
- * Days off that touch a period, in date order. `state.changes` holds one-off edits to a festival
- * or team holiday: new dates, or null when the person removed it for that year.
+ * Days off that touch a period, in date order. `state.changes` holds one-off edits to a festival, a team holiday or
+ * an own day off that repeats: new dates, or null when the person removed it for that year.
  */
 export function listDaysOff(state, team, from, to, { withRemoved = false } = {}) {
   const list = [];
@@ -84,7 +86,7 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
   const skipped = [];
   const addShared = (key, start, length, rest) => {
     const change = state.changes[key];
-    if (change === null) skipped.push({ from: start, to: addDays(start, length - 1), festival: rest.festival, name: rest.name });
+    if (change === null && (rest.kind ?? 'holiday') === 'holiday') skipped.push({ from: start, to: addDays(start, length - 1), festival: rest.festival, name: rest.name });
     if (change === null && !withRemoved) return;
     add({
       key,
@@ -113,7 +115,7 @@ export function listDaysOff(state, team, from, to, { withRemoved = false } = {})
       if (!d.yearly || year < yearOf(d.from)) continue;
       const [, month, date] = d.from.split('-').map(Number);
       const start = makeDay(year, month, date);
-      add({ ...d, key: `own:${d.id}@${year}`, source: 'own', from: start, to: addDays(start, daysBetween(d.from, d.to)) });
+      addShared(`own:${d.id}@${year}`, start, daysBetween(d.from, d.to) + 1, { ...d, source: 'own' });
     }
   }
   for (const h of team.holidays) {
@@ -137,17 +139,39 @@ export function ownOutside(state, from, to) {
   const list = [
     // One that repeats every year is in the period too, unless it starts later.
     ...state.daysOff.filter((d) => d.from > to || (d.to < from && !d.yearly))
-      .map((d) => ({ ...d, key: d.yearly ? `own:${d.id}@${yearOf(d.from)}` : `own:${d.id}`, source: 'own' })),
+      .map((d) => {
+        if (!d.yearly) return { ...d, key: `own:${d.id}`, source: 'own' };
+        const year = yearOf(d.from);
+        const key = `own:${d.id}@${year}`;
+        return { ...d, key, source: 'own', year, removed: state.changes[key] === null };
+      }),
     ...Object.entries(state.marks).filter(([day, kind]) => kind !== 'work' && (day < from || day > to))
       .map(([day, kind]) => ({ key: `mark:${day}`, source: 'mark', kind, from: day, to: day })),
   ];
   return list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }
 
+/**
+ * New dates for an own day off that repeats, typed over the ones `shown` for some year: { from, to } of its first year.
+ * The years it already had stay, so dates in another year than the one shown only change the day and the month.
+ */
+export function everyYearFrom(saved, shown, dates, today) {
+  let { from } = saved;
+  if (dates.from !== shown.from) {
+    const [year, month, date] = dates.from.split('-').map(Number);
+    from = makeDay(year - (yearOf(shown.from) - yearOf(saved.from)), month, date);
+    // A few days across New Year is a correction. Months away in another year is another year.
+    const otherYear = yearOf(from) !== yearOf(saved.from) && Math.abs(daysBetween(saved.from, from)) > 183;
+    if (otherYear && (from < saved.from || saved.from <= today)) from = makeDay(Math.min(yearOf(saved.from), year), month, date);
+  }
+  return { from, to: addDays(from, daysBetween(dates.from, dates.to)) };
+}
+
 /** Map of day to the day off that applies on it. A mark on a single day wins over everything. */
 export function daysOffByDay(state, team, from, to) {
   const byDay = new Map();
-  const list = listDaysOff(state, team, from, to).sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
+  const list = listDaysOff(state, team, from, to)
+    .sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
   for (const entry of list) {
     for (const day of eachDay(entry.from > from ? entry.from : from, entry.to < to ? entry.to : to)) {
       if (!byDay.has(day) && state.marks[day] !== 'work') byDay.set(day, entry);

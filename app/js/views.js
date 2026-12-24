@@ -331,7 +331,7 @@ export function daysOffView(app) {
   const today = dayOf(now);
   const thisYear = yearOf(today);
   // Marked day by day as something else, or as a holiday after skipping it, so those days have rows of their own.
-  const replaced = (d) => isShared(d) && eachDay(d.from, d.to).every((day) => {
+  const replaced = (d) => (isShared(d) || d.removed) && eachDay(d.from, d.to).every((day) => {
     const mark = state.marks[day] ?? 'work';
     return d.removed ? mark === 'holiday' : mark !== 'work';
   });

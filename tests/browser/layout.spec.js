@@ -157,6 +157,7 @@ for (const [lang, language] of [['en', 'English'], ['ar', 'Arabic']]) {
       ['today, off work', day({ active: null }), 'week', '#fix-day'],
       ['a new day off', usual(lang), 'daysOff', '#add-off'],
       ['a day off with a long name', extreme(lang), 'daysOff', '[id="off-own%3Avacation"]'],
+      ['a day off that repeats, on days with hours', day({ daysOff: [{ id: 'y', name: '', kind: 'holiday', from: '2025-12-14', to: '2025-12-20', yearly: true }], marks: { '2026-12-18': 'sick' } }), 'daysOff', '[id="off-own%3Ay%402026"]'],
       ['erasing everything', usual(lang), 'settings', '#erase'],
       ['a forgotten stop', forgotten, 'week', null],
       ['rules from a link', usual(lang), rulesLink(rulesOf(extreme(lang), TODAY), ''), null],
@@ -191,6 +192,21 @@ describe('the right things are in view', () => {
     assert.deepEqual(await shown(), [true, true]);
     await tt.browser.size([390, 844], { phone: true });
     assert.deepEqual(await shown(), [false, true]);
+  });
+
+  test('the three types of days off are on one line each on a phone', async () => {
+    for (const lang of ['en', 'ar']) {
+      for (const size of PHONES) {
+        await tt.open({ state: usual(lang), tab: 'daysOff', size, phone: true, lessMotion: true });
+        await tt.click('#add-off');
+        const lines = await tt.run(() => [...document.querySelectorAll('dialog .choice[data-count="3"] span')].map((el) => {
+          const text = document.createRange();
+          text.selectNodeContents(el.lastChild);
+          return text.getClientRects().length;
+        }));
+        assert.deepEqual(lines, [1, 1, 1], `${lang}, ${sizeName(size)}`);
+      }
+    }
   });
 
   test('changing the page moves neither the tabs nor the clock', async () => {

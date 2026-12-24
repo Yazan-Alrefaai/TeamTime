@@ -1,7 +1,7 @@
 // Dialogs for correcting a day, adding days off and closing a forgotten clock.
 
-import { dayOf, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
-import { daysOffByDay, listDaysOff } from './daysoff.js';
+import { addDays, dayOf, daysBetween, eachDay, fromClock, fullYear, isDay, minuteOf, msAt, toClock, yearOf } from './dates.js';
+import { daysOffByDay, everyYearFrom, listDaysOff } from './daysoff.js';
 import { DAY_MINUTES, elapsed, entryProblems, likelyEnd, planOn, toEntry, usualStart } from './hours.js';
 import { applyRules, holidayEntries, usesRules } from './rules.js';
 import { sampleDay } from './team.js';
@@ -176,6 +176,8 @@ export function openDay(app, day) {
   });
 }
 
+const newId = () => Math.random().toString(36).slice(2);
+
 /** Add days off (`entry` is null), or change ones that exist. Shared holidays only change for one year. */
 export function openDayOff(app, entry) {
   const today = dayOf(Date.now());
@@ -183,37 +185,84 @@ export function openDayOff(app, entry) {
   const saved = entry && !shared ? app.state.daysOff.find((d) => d.id === entry.id) : null;
   // Most days people add themselves are vacation. Office closures are holidays.
   let kind = entry?.kind ?? 'vacation';
-  const first = h('input', { type: 'date', id: 'off-from', value: saved?.from ?? entry?.from ?? today, required: true });
-  const last = h('input', { type: 'date', id: 'off-to', value: saved?.to ?? entry?.to ?? today, required: true });
+  const first = h('input', { type: 'date', id: 'off-from', value: entry?.from ?? today, required: true });
+  const last = h('input', { type: 'date', id: 'off-to', value: entry?.to ?? today, required: true });
   const name = h('input', { type: 'text', id: 'off-name', value: saved?.name ?? '', maxlength: 80, placeholder: t('namePlaceholder') });
   const yearly = h('input', { type: 'checkbox', id: 'off-yearly', checked: saved?.yearly });
+  const since = saved?.yearly && yearOf(saved.from);
   const error = h('p', { class: 'error', role: 'alert' });
-  // While adding, the last day follows the first until the person chooses one. It never ends before the first.
-  let lastChosen = Boolean(entry);
-  first.addEventListener('change', () => { if (!lastChosen || first.value > last.value) last.value = first.value; });
-  last.addEventListener('change', () => { lastChosen = true; });
+  const chosen = () => ({ from: fullYear(first.value), to: fullYear(last.value) });
+  // The last day follows the first, so a holiday that moves keeps its length, until the person chooses a last day.
+  // It never ends before the first.
+  const length = daysBetween(first.value, last.value);
+  let lastChosen = false;
+  first.addEventListener('change', () => {
+    const { from, to } = chosen();
+    if (isDay(from) && (!lastChosen || from > to)) last.value = addDays(from, lastChosen ? 0 : length);
+    showClashes();
+  });
+  last.addEventListener('change', () => {
+    lastChosen = true;
+    showClashes();
+  });
+
+  /** Days that are already off, or that have hours, are usually a slip. Saying so is enough: it can be meant. */
+  const clashes = h('div', { id: 'off-clashes', class: 'clashes', 'aria-live': 'polite' });
+  function showClashes() {
+    const { from, to } = chosen();
+    clashes.replaceChildren();
+    // Someone still typing a year can be centuries away for a moment.
+    if (!isDay(from) || !isDay(to) || to < from || daysBetween(from, to) > 366) return;
+    const { state, team } = app;
+    // A shared holiday often lies inside someone's vacation, so only their own days off are compared with the others.
+    const off = shared ? new Map() : daysOffByDay({ ...state, daysOff: state.daysOff.filter((d) => d.id !== saved?.id) }, team, from, to);
+    const worked = eachDay(from, to).filter((day) => state.days[day]?.length);
+    const say = (days) => {
+      const [start, end] = [days[0], days.at(-1)];
+      return daysBetween(start, end) === days.length - 1 ? dateRange(start, end, yearOf(today)) : countDays(days.length);
+    };
+    const taken = [...off.keys()].sort();
+    const names = listOf([...new Set(taken.map((day) => dayOffName(off.get(day))))]);
+    if (taken.length) clashes.append(h('p', { class: 'note' }, t('alreadyOff', { days: say(taken), names })));
+    if (worked.length) clashes.append(h('p', { class: 'note' }, t('alreadyWorked', { days: say(worked) })));
+  }
+  showClashes();
 
   function submit() {
-    const dates = { from: fullYear(first.value), to: fullYear(last.value) };
-    if (!isDay(dates.from) || !isDay(dates.to) || dates.to < dates.from) {
-      error.textContent = t('badDates');
-      last.focus();
+    const dates = chosen();
+    const problem = (!isDay(dates.from) && 'noFirstDay') || (!isDay(dates.to) && 'noLastDay') || (dates.to < dates.from && 'badDates');
+    if (problem) {
+      error.textContent = t(problem);
+      (problem === 'noFirstDay' ? first : last).focus();
       return false;
     }
-    app.savedOff = shared ? entry.key : saved?.id ?? Math.random().toString(36).slice(2);
+    app.savedOff = shared ? entry.key : saved?.id ?? newId();
     if (shared) return app.changeHoliday(entry, dates);
     const next = { id: app.savedOff, name: name.value.trim(), kind, ...dates, yearly: yearly.checked };
+    if (saved?.yearly && next.yearly) Object.assign(next, everyYearFrom(saved, entry, dates, today));
+    const kept = saved?.yearly && !next.yearly ? otherYears() : [];
     return app.change(t('offSaved', { name: dayOffName(next) }), (s) => {
-      s.daysOff = saved ? s.daysOff.map((d) => (d.id === saved.id ? next : d)) : [...s.daysOff, next];
+      s.daysOff = saved ? [...s.daysOff.map((d) => (d.id === saved.id ? next : d)), ...kept] : [...s.daysOff, next];
     });
   }
 
+  /** When days off stop repeating, the other years they were already taken in stay, each on its own. */
+  function otherYears() {
+    const until = entry.from > today ? entry.from : today;
+    return listDaysOff({ ...app.state, daysOff: [saved], festivals: {}, marks: {} }, { holidays: [] }, saved.from, until)
+      .filter((d) => d.from <= until && d.key !== entry.key)
+      .map(({ name: called, kind: was, from, to }) => ({ id: newId(), name: called, kind: was, from, to, yearly: false }));
+  }
+
   const remove = {
-    label: shared ? t('notThisYear', { year: entry.year }) : t('remove'),
+    label: shared ? t('notThisYear', { year: entry.year }) : t(saved?.yearly ? 'removeEveryYear' : 'remove'),
     cls: 'btn-danger-quiet',
     run: () => (shared
       ? app.changeHoliday(entry, null)
-      : app.change(t('offRemoved', { name: dayOffName(saved) }), (s) => { s.daysOff = s.daysOff.filter((d) => d.id !== saved.id); })),
+      : app.change(t('offRemoved', { name: dayOffName(saved) }), (s) => {
+        s.daysOff = s.daysOff.filter((d) => d.id !== saved.id);
+        for (const key of Object.keys(s.changes)) if (key.startsWith(`own:${saved.id}@`)) delete s.changes[key];
+      })),
   };
   const dialog = openDialog({
     title: shared ? dayOffName(entry) : t(entry ? 'editDaysOff' : 'addDaysOff'),
@@ -224,7 +273,12 @@ export function openDayOff(app, entry) {
       !shared && field(t('nameLabel'), name),
       h('div', { class: 'pair' }, field(t('firstDay'), first), field(t('lastDay'), last)),
       error,
-      !shared && h('label', { class: 'check' }, yearly, h('span', {}, t('everyYear'))),
+      clashes,
+      !shared && h('label', { class: 'check' }, yearly, h('span', {}, since && since < yearOf(entry.from) ? t('everyYearSince', { year: since }) : t('everyYear'))),
+      saved?.yearly && button(t('notThisYear', { year: entry.year }), () => {
+        app.changeHoliday(entry, null);
+        dialog.close();
+      }, { id: 'skip-year' }),
       entry?.changed && button(t('usualDates'), () => {
         app.changeHoliday(entry, undefined);
         dialog.close();
