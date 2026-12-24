@@ -120,7 +120,8 @@ export function usesRules(state, team, today) {
 
 /**
  * Use the rules from a link, the same as changing each one in Settings. The planned hours change from
- * today on, so no day already worked gets a new plan. Hours, vacations, sick days and the person's other holidays stay as they are.
+ * today on, so no day already worked gets a new plan. Hours, vacations, sick days and the person's other
+ * holidays stay as they are.
  */
 export function applyRules(state, team, today) {
   if (!samePlan(weekPlanOn(state.plans, today), team.minutes)) state.plans = changePlan(state.plans, today, [...team.minutes]);
