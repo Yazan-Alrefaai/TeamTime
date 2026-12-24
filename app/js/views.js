@@ -252,6 +252,9 @@ export function monthView(app) {
 
 // Days off
 
+/** Whether a row is the one the person just saved. */
+const isSaved = (app, d) => app.savedOff !== null && (d.id === app.savedOff || d.key === app.savedOff);
+
 function dayOffRow(app, d) {
   const id = encodeURIComponent(d.key);
   const freed = daysIn({ ...app.state, startDate: d.from }, app.team, d.from, d.to, app.now)
@@ -266,7 +269,7 @@ function dayOffRow(app, d) {
   }
   return h('li', {}, h(
     'button',
-    { type: 'button', class: 'off', id: `off-${id}`, onclick: () => (d.source === 'mark' ? app.openDay(d.from) : app.openDayOff(d)) },
+    { type: 'button', class: 'off', id: `off-${id}`, 'data-new': isSaved(app, d), onclick: () => (d.source === 'mark' ? app.openDay(d.from) : app.openDayOff(d)) },
     inside,
     h('span', { class: 'off-side' }, freed > 0 ? t('hoursOff', { h: duration(freed) }) : t('notWorkday')),
     icon('next', 'row-more'),
@@ -302,6 +305,8 @@ export function daysOffView(app) {
   // Vacation days count from January 1, so the person's own days off from before the start date are listed too. The
   // office's holidays from before it weren't theirs. Newest first, the way a history reads.
   const earlier = all.filter((d) => d.to < today && !d.removed && (own(d) || d.to >= state.startDate)).reverse();
+  // One that was just saved and is already over goes under Earlier, so that opens to show it.
+  if (earlier.some((d) => isSaved(app, d)) && !coming.some((d) => isSaved(app, d))) app.showEarlier = true;
   const later = coming.filter((d) => yearOf(d.from) > thisYear);
   const soon = coming.filter((d) => yearOf(d.from) <= thisYear);
   const recent = earlier.filter((d) => yearOf(d.from) >= thisYear);
@@ -321,8 +326,8 @@ export function daysOffView(app) {
     h('p', { class: 'note' }, t('holidaysFilled'), ' ', h('a', { href: '#settings', id: 'to-holidays', onclick: () => app.showNext('office-holidays') }, t('holidaysChoose'))),
     earlier.length > 0 && h(
       'details',
-      {},
-      h('summary', {}, icon('next'), t('earlier')),
+      { id: 'earlier', open: app.showEarlier, ontoggle: (e) => { app.showEarlier = e.target.open; } },
+      h('summary', { id: 'earlier-summary' }, icon('next'), t('earlier')),
       recent.length > 0 && dayOffList(app, recent),
       lastYear.length > 0 && [h('h4', {}, String(thisYear - 1)), dayOffList(app, lastYear)],
     ),

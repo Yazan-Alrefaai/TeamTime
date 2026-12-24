@@ -195,8 +195,9 @@ export function openDayOff(app, entry) {
       last.focus();
       return false;
     }
+    app.savedOff = shared ? entry.key : saved?.id ?? Math.random().toString(36).slice(2);
     if (shared) return app.changeHoliday(entry, dates);
-    const next = { id: saved?.id ?? Math.random().toString(36).slice(2), name: name.value.trim(), kind, ...dates, yearly: yearly.checked };
+    const next = { id: app.savedOff, name: name.value.trim(), kind, ...dates, yearly: yearly.checked };
     return app.change(t('offSaved', { name: dayOffName(next) }), (s) => {
       s.daysOff = saved ? s.daysOff.map((d) => (d.id === saved.id ? next : d)) : [...s.daysOff, next];
     });

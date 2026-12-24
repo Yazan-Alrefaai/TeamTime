@@ -83,6 +83,8 @@ function run(storage) {
     tab: 'week',
     weekDay: null, // null follows today
     monthDay: null,
+    showEarlier: false, // The earlier days off, open or closed.
+    savedOff: null, // The id or key of the days off just saved, until the page has shown them.
     installPrompt: null,
     showInstallOffer() {}, // Set by a page that has a place for it.
 
@@ -409,6 +411,8 @@ function run(storage) {
       }
       clock.refresh();
       view.replaceChildren(VIEWS[app.tab](app));
+      view.querySelector('[data-new]')?.scrollIntoView({ block: 'nearest' });
+      app.savedOff = null;
     });
     if (store.state.active) navigator.setAppBadge?.().catch(() => {});
     else navigator.clearAppBadge?.().catch(() => {});

@@ -416,6 +416,8 @@ input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: none; margin
 .off { display: flex; align-items: center; gap: 14px; inline-size: 100%; min-block-size: 64px; padding: 10px 16px; border: 0; background: none; text-align: start; cursor: pointer; transition: background-color var(--fast); }
 button.off:hover { background: var(--sunken); }
 button.off:focus-visible { outline-offset: -2px; }
+/* The one just saved, so the eye finds it. */
+.off[data-new] { animation: saved 2.5s ease-out; }
 .off-removed { flex-wrap: wrap; cursor: auto; }
 .off-removed .off-name b { text-decoration: line-through; font-weight: 400; color: var(--soft); }
 .offs .sign { display: grid; place-items: center; inline-size: 36px; block-size: 36px; flex: none; border-radius: var(--r-md); fill: none; stroke: none; }
@@ -529,6 +531,7 @@ dialog footer .btn-danger-quiet { margin-inline-end: auto; padding-inline: 8px; 
 .toast-box span { padding-block: 6px; }
 .toast-box button { min-block-size: 36px; padding: 4px 14px; border: 0; border-radius: var(--r-sm); background: var(--lit); color: #10164a; font-weight: 700; cursor: pointer; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes saved { from, 40% { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); } }
 @keyframes fade { from { opacity: 0; } }
 
 /* Fingers need bigger targets than a mouse. */

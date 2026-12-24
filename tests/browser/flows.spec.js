@@ -650,7 +650,8 @@ describe('days off', () => {
     await tt.open({ state, tab: 'daysOff' });
     await add('2026-11-29', '2026-11-30');
     await tt.noDialog();
-    await tt.click('details summary');
+    // Saving one that is already over opens the list by itself.
+    await tt.until(() => document.querySelector('details').open);
     const rows = await tt.run(() => [...document.querySelectorAll('details .off')].map((el) => el.innerText.replace(/\s+/g, ' ').trim()));
     assert.equal(rows.length, 3, rows.join(' | '));
     assert.match(rows[0], /^Family trip November 29 – 30/);
@@ -658,6 +659,52 @@ describe('days off', () => {
     assert.match(rows[2], /^Old trip November 3 – 5/);
     assert.equal(await tt.text('details h4'), '2025');
     assert.match(await tt.text('.allowance'), /3 taken/);
+  });
+
+  const shows = (selector) => tt.run((where) => Boolean(document.querySelector(where)?.checkVisibility()), selector);
+
+  test('a day off that is already over is in sight once it is saved', async () => {
+    await tt.open({ state: person(), tab: 'daysOff', size: [1280, 585] });
+    await add('2026-12-14', '2026-12-14');
+    await tt.noDialog();
+    const inSight = async () => tt.until((where) => {
+      const row = document.getElementById(where);
+      if (!row?.checkVisibility()) return false;
+      const { top, bottom } = row.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    }, `off-${encodeURIComponent(`own:${(await tt.saved()).daysOff.at(-1).id}`)}`);
+    await inSight();
+    assert.ok(await tt.has('.off[data-new]'), 'the new row stands out');
+
+    // The same with the Enter key, which draws the page while the dialog is still open.
+    await tt.click('#earlier-summary');
+    await tt.until(() => !document.getElementById('earlier').open);
+    await tt.run(() => { scrollTo(0, 0); });
+    await tt.click('#add-off');
+    await tt.fill('#off-from', '2026-12-15');
+    await tt.run(() => { document.querySelector('dialog form').requestSubmit(); });
+    await tt.noDialog();
+    await inSight();
+    assert.equal(await tt.run(() => document.querySelectorAll('#earlier .off').length), 2);
+  });
+
+  test('the earlier days off stay open until you close them', async () => {
+    const trip = { id: 'trip', name: 'Trip', kind: 'vacation', from: '2026-12-14', to: '2026-12-14', yearly: false };
+    await tt.open({ state: person({ daysOff: [trip] }), tab: 'daysOff' });
+    assert.equal(await shows('#earlier .off'), false);
+    await tt.click('#earlier-summary');
+    await tt.run(() => { document.getElementById('earlier-summary').focus(); });
+    await tt.pass(1);
+    assert.equal(await shows('#earlier .off'), true);
+    assert.equal(await tt.run(() => document.activeElement.id), 'earlier-summary');
+    await add('2026-12-21', '2026-12-21');
+    await tt.noDialog();
+    await tt.until(() => document.querySelectorAll('.off').length === 4);
+    assert.equal(await shows('#earlier .off'), true);
+
+    await tt.click('#earlier-summary');
+    await tt.pass(1);
+    assert.equal(await shows('#earlier .off'), false);
   });
 
   test('the last day follows the first day until you choose one', async () => {
